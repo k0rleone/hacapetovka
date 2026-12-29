@@ -1102,6 +1102,10 @@ mqtt/dist/mqtt.esm.js:
 
 </script>
 <script>
+var TRYTOR=(()=>{var Te=Object.defineProperty;var ot=Object.getOwnPropertyDescriptor;var st=Object.getOwnPropertyNames;var at=Object.prototype.hasOwnProperty;var ct=(e,s)=>{for(var l in s)Te(e,l,{get:s[l],enumerable:!0})},it=(e,s,l,i)=>{if(s&&typeof s=="object"||typeof s=="function")for(let o of st(s))!at.call(e,o)&&o!==l&&Te(e,o,{get:()=>s[o],enumerable:!(i=ot(s,o))||i.enumerable});return e};var ft=e=>it(Te({},"__esModule",{value:!0}),e);var Dt={};ct(Dt,{defaultRelayUrls:()=>rt,getRelaySockets:()=>Mt,joinRoom:()=>Et,selfId:()=>J});var{floor:ve,random:lt,sin:ut}=Math,j="Trystero",N=(e,s)=>Array(e).fill().map(s),De="0123456789AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz",Ae=e=>N(e,()=>De[ve(lt()*De.length)]).join(""),J=Ae(20),R=Promise.all.bind(Promise),$e=typeof window!="undefined",{entries:Q,fromEntries:re,keys:Be}=Object,H=()=>{},C=e=>new Error(`${j}: ${e}`),mt=new TextEncoder,pt=new TextDecoder,I=e=>mt.encode(e),Y=e=>pt.decode(e);var oe=(...e)=>e.join("@"),yt=(e,s)=>{let l=[...e],i=()=>{let t=ut(s++)*1e4;return t-ve(t)},o=l.length;for(;o;){let t=ve(i()*o--);[l[o],l[t]]=[l[t],l[o]]}return l},Ce=(e,s,l,i)=>(e.relayUrls||(i?yt(s,dt(e.appId)):s)).slice(0,e.relayUrls?e.relayUrls.length:e.relayRedundancy||l),G=JSON.stringify,q=JSON.parse,dt=(e,s=Number.MAX_SAFE_INTEGER)=>e.split("").reduce((l,i)=>l+i.charCodeAt(0),0)%s,Oe=3333,X={},Ue=(e,s)=>{let l={},i=()=>{let o=new WebSocket(e);o.onclose=()=>{var t;(t=X[e])!=null||(X[e]=Oe),setTimeout(i,X[e]),X[e]*=2},o.onmessage=t=>s(t.data),l.socket=o,l.url=o.url,l.ready=new Promise(t=>o.onopen=()=>{t(l),X[e]=Oe}),l.send=t=>{o.readyState===1&&o.send(t)}};return i(),l},Je=e=>()=>re(Q(e).map(([s,l])=>[s,l.socket]));var Le="AES-GCM",_e={},wt=e=>btoa(String.fromCharCode.apply(null,new Uint8Array(e))),gt=e=>{let s=atob(e);return new Uint8Array(s.length).map((l,i)=>s.charCodeAt(i)).buffer},K=async e=>_e[e]||(_e[e]=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1",I(e)))).map(s=>s.toString(36)).join("")),Re=async(e,s,l)=>crypto.subtle.importKey("raw",await crypto.subtle.digest({name:"SHA-256"},I(`${e}:${s}:${l}`)),{name:Le},!1,["encrypt","decrypt"]),He="$",je=",",Ne=async(e,s)=>{let l=crypto.getRandomValues(new Uint8Array(16));return l.join(je)+He+wt(await crypto.subtle.encrypt({name:Le,iv:l},await e,I(s)))},Ie=async(e,s)=>{let[l,i]=s.split(He);return Y(await crypto.subtle.decrypt({name:Le,iv:new Uint8Array(l.split(je))},await e,gt(i)))};var kt=5e3,Ge="icegatheringstatechange",qe="offer",ht="answer",Ee=(e,{rtcConfig:s,rtcPolyfill:l,turnConfig:i})=>{let o=new(l||RTCPeerConnection)({iceServers:bt.concat(i||[]),...s}),t={},h=!1,P=!1,m=null,g=r=>{r.binaryType="arraybuffer",r.bufferedAmountLowThreshold=65535,r.onmessage=a=>{var y;return(y=t.data)==null?void 0:y.call(t,a.data)},r.onopen=()=>{var a;return(a=t.connect)==null?void 0:a.call(t)},r.onclose=()=>{var a;return(a=t.close)==null?void 0:a.call(t)},r.onerror=a=>{var y;return(y=t.error)==null?void 0:y.call(t,a)}},x=r=>Promise.race([new Promise(a=>{let y=()=>{r.iceGatheringState==="complete"&&(r.removeEventListener(Ge,y),a())};r.addEventListener(Ge,y),y()}),new Promise(a=>setTimeout(a,kt))]).then(()=>({type:r.localDescription.type,sdp:r.localDescription.sdp.replace(/a=ice-options:trickle\s\n/g,"")}));return e?(m=o.createDataChannel("data"),g(m)):o.ondatachannel=({channel:r})=>{m=r,g(r)},o.onnegotiationneeded=async()=>{var r,a;try{h=!0,await o.setLocalDescription();let y=await x(o);(r=t.signal)==null||r.call(t,y)}catch(y){(a=t.error)==null||a.call(t,y)}finally{h=!1}},o.onconnectionstatechange=()=>{var r;["disconnected","failed","closed"].includes(o.connectionState)&&((r=t.close)==null||r.call(t))},o.ontrack=r=>{var a,y;(a=t.track)==null||a.call(t,r.track,r.streams[0]),(y=t.stream)==null||y.call(t,r.streams[0])},o.onremovestream=r=>{var a;return(a=t.stream)==null?void 0:a.call(t,r.stream)},e&&(o.canTrickleIceCandidates||o.onnegotiationneeded()),{created:Date.now(),connection:o,get channel(){return m},get isDead(){return o.connectionState==="closed"},async signal(r){var a,y,O;if(!((m==null?void 0:m.readyState)==="open"&&!((a=r.sdp)!=null&&a.includes("a=rtpmap"))))try{if(r.type===qe){if(h||o.signalingState!=="stable"&&!P){if(e)return;await R([o.setLocalDescription({type:"rollback"}),o.setRemoteDescription(r)])}else await o.setRemoteDescription(r);await o.setLocalDescription();let $=await x(o);return(y=t.signal)==null||y.call(t,$),$}else if(r.type===ht){P=!0;try{await o.setRemoteDescription(r)}finally{P=!1}}}catch($){(O=t.error)==null||O.call(t,$)}},sendData:r=>m.send(r),destroy:()=>{m==null||m.close(),o.close(),h=!1,P=!1},setHandlers:r=>Object.assign(t,r),offerPromise:e?new Promise(r=>t.signal=a=>{a.type===qe&&r(a)}):Promise.resolve(),addStream:r=>r.getTracks().forEach(a=>o.addTrack(a,r)),removeStream:r=>o.getSenders().filter(a=>r.getTracks().includes(a.track)).forEach(a=>o.removeTrack(a)),addTrack:(r,a)=>o.addTrack(r,a),removeTrack:r=>{let a=o.getSenders().find(y=>y.track===r);a&&o.removeTrack(a)},replaceTrack:(r,a)=>{let y=o.getSenders().find(O=>O.track===r);if(y)return y.replaceTrack(a)}}},bt=[...N(3,(e,s)=>`stun:stun${s||""}.l.google.com:19302`),"stun:stun.cloudflare.com:3478"].map(e=>({urls:e}));var Pt=Object.getPrototypeOf(Uint8Array),ge=12,Ke=0,ke=Ke+ge,he=ke+1,se=he+1,ae=se+1,F=16*2**10-ae,we=255,ze="bufferedamountlow",Z=e=>"@_"+e,Fe=(e,s,l)=>{let i={},o={},t={},h={},P={},m={},g={},x={onPeerJoin:H,onPeerLeave:H,onPeerStream:H,onPeerTrack:H},r=(n,c)=>(n?Array.isArray(n)?n:[n]:Be(i)).flatMap(p=>{let d=i[p];return d?c(p,d):(console.warn(`${j}: no peer with id ${p} found`),[])}),a=n=>{i[n]&&(delete i[n],delete h[n],delete P[n],x.onPeerLeave(n),s(n))},y=n=>{if(o[n])return t[n];if(!n)throw C("action type argument is required");let c=I(n);if(c.byteLength>ge)throw C(`action type string "${n}" (${c.byteLength}b) exceeds byte limit (${ge}). Hint: choose a shorter name.`);let p=new Uint8Array(ge);p.set(c);let d=0;return o[n]={onComplete:H,onProgress:H,setOnComplete:k=>o[n]={...o[n],onComplete:k},setOnProgress:k=>o[n]={...o[n],onProgress:k},send:async(k,f,u,b)=>{if(u&&typeof u!="object")throw C("action meta argument must be an object");let T=typeof k;if(T==="undefined")throw C("action data cannot be undefined");let _=T!=="string",B=k instanceof Blob,w=B||k instanceof ArrayBuffer||k instanceof Pt;if(u&&!w)throw C("action meta argument can only be used with binary data");let L=w?new Uint8Array(B?await k.arrayBuffer():k):I(_?G(k):k),U=u?I(G(u)):null,E=Math.ceil(L.byteLength/F)+(u?1:0)||1,z=N(E,(M,v)=>{let A=v===E-1,S=u&&v===0,D=new Uint8Array(ae+(S?U.byteLength:A?L.byteLength-F*(E-(u?2:1)):F));return D.set(p),D.set([d],ke),D.set([A|S<<1|w<<2|_<<3],he),D.set([Math.round((v+1)/E*we)],se),D.set(u?S?U:L.subarray((v-1)*F,v*F):L.subarray(v*F,(v+1)*F),ae),D});return d=d+1&we,R(r(f,async(M,v)=>{let{channel:A}=v,S=0;for(;S<E;){let D=z[S];if(A.bufferedAmount>A.bufferedAmountLowThreshold&&await new Promise(Se=>{let de=()=>{A.removeEventListener(ze,de),Se()};A.addEventListener(ze,de)}),!i[M])break;v.sendData(D),S++,b==null||b(D[se]/we,M,u)}}))}},t[n]||(t[n]=[o[n].send,o[n].setOnComplete,o[n].setOnProgress])},O=(n,c)=>{var E,z;let p=new Uint8Array(c),d=Y(p.subarray(Ke,ke)).replaceAll("\0",""),[k]=p.subarray(ke,he),[f]=p.subarray(he,se),[u]=p.subarray(se,ae),b=p.subarray(ae),T=!!(f&1),_=!!(f&2),B=!!(f&4),w=!!(f&8);if(!o[d]){console.warn(`${j}: received message with unregistered type (${d})`);return}h[n]||(h[n]={}),(E=h[n])[d]||(E[d]={});let L=(z=h[n][d])[k]||(z[k]={chunks:[]});if(_?L.meta=q(Y(b)):L.chunks.push(b),o[d].onProgress(u/we,n,L.meta),!T)return;let U=new Uint8Array(L.chunks.reduce((M,v)=>M+v.byteLength,0));if(L.chunks.reduce((M,v)=>(U.set(v,M),M+v.byteLength),0),delete h[n][d][k],B)o[d].onComplete(U,n,L.meta);else{let M=Y(U);o[d].onComplete(w?q(M):M,n)}},$=async()=>{await ye(""),await new Promise(n=>setTimeout(n,99)),Q(i).forEach(([n,c])=>{c.destroy(),delete i[n]}),l()},[ee,Pe]=y(Z("ping")),[ie,fe]=y(Z("pong")),[le,ue]=y(Z("signal")),[te,ne]=y(Z("stream")),[me,pe]=y(Z("track")),[ye,xe]=y(Z("leave"));return e((n,c)=>{i[c]||(i[c]=n,n.setHandlers({data:p=>O(c,p),stream:p=>{x.onPeerStream(p,c,m[c]),delete m[c]},track:(p,d)=>{x.onPeerTrack(p,d,c,g[c]),delete g[c]},signal:p=>le(p,c),close:()=>a(c),error:p=>{console.error(p),a(c)}}),x.onPeerJoin(c))}),Pe((n,c)=>ie("",c)),fe((n,c)=>{var p;(p=P[c])==null||p.call(P),delete P[c]}),ue((n,c)=>{var p;return(p=i[c])==null?void 0:p.signal(n)}),ne((n,c)=>m[c]=n),pe((n,c)=>g[c]=n),xe((n,c)=>a(c)),$e&&addEventListener("beforeunload",$),{makeAction:y,leave:$,ping:async n=>{if(!n)throw C("ping() must be called with target peer ID");let c=Date.now();return ee("",n),await new Promise(p=>P[n]=p),Date.now()-c},getPeers:()=>re(Q(i).map(([n,c])=>[n,c.connection])),addStream:(n,c,p)=>r(c,async(d,k)=>{p&&await te(p,d),k.addStream(n)}),removeStream:(n,c)=>r(c,(p,d)=>d.removeStream(n)),addTrack:(n,c,p,d)=>r(p,async(k,f)=>{d&&await me(d,k),f.addTrack(n,c)}),removeTrack:(n,c)=>r(c,(p,d)=>d.removeTrack(n)),replaceTrack:(n,c,p,d)=>r(p,async(k,f)=>{d&&await me(d,k),f.replaceTrack(n,c)}),onPeerJoin:n=>x.onPeerJoin=n,onPeerLeave:n=>x.onPeerLeave=n,onPeerStream:n=>x.onPeerStream=n,onPeerTrack:n=>x.onPeerTrack=n}};var xt=20,St=5333,Ve=57333,We=({init:e,subscribe:s,announce:l})=>{let i={},o=!1,t,h,P;return(m,g,x)=>{var k;let{appId:r}=m;if((k=i[r])!=null&&k[g])return i[r][g];let a={},y={},O=oe(j,r,g),$=K(O),ee=K(oe(O,J)),Pe=Re(m.password||"",r,g),ie=f=>async u=>({type:u.type,sdp:await f(Pe,u.sdp)}),fe=ie(Ie),le=ie(Ne),ue=()=>Ee(!0,m),te=(f,u,b)=>{var T;if(y[u]){y[u]!==f&&f.destroy();return}y[u]=f,d(f,u),(T=a[u])==null||T.forEach((_,B)=>{B!==b&&_.destroy()}),delete a[u]},ne=(f,u)=>{y[u]===f&&delete y[u]},me=(f,u)=>{var T;if(y[f])return;let b=(T=a[f])==null?void 0:T[u];b&&(delete a[f][u],b.destroy())},pe=f=>(h.push(...N(f,ue)),R(h.splice(0,f).map(u=>u.offerPromise.then(le).then(b=>({peer:u,offer:b}))))),ye=(f,u)=>x==null?void 0:x({error:`incorrect password (${m.password}) when decrypting ${u}`,appId:r,peerId:f,roomId:g}),xe=f=>async(u,b,T)=>{var z,M,v;let[_,B]=await R([$,ee]);if(u!==_&&u!==B)return;let{peerId:w,offer:L,answer:U,peer:E}=typeof b=="string"?q(b):b;if(!(w===J||y[w])){if(w&&!L&&!U){if((z=a[w])!=null&&z[f])return;let[[{peer:A,offer:S}],D]=await R([pe(1),K(oe(O,w))]);a[w]||(a[w]=[]),a[w][f]=A,setTimeout(()=>me(w,f),n[f]*.9),A.setHandlers({connect:()=>te(A,w,f),close:()=>ne(A,w)}),T(D,G({peerId:J,offer:S}))}else if(L){if(((M=a[w])==null?void 0:M[f])&&J>w)return;let S=Ee(!1,m);S.setHandlers({connect:()=>te(S,w,f),close:()=>ne(S,w)});let D;try{D=await fe(L)}catch(Ot){ye(w,"offer");return}if(S.isDead)return;let[Se,de]=await R([K(oe(O,w)),S.signal(D)]);T(Se,G({peerId:J,answer:await le(de)}))}else if(U){let A;try{A=await fe(U)}catch(S){ye(w,"answer");return}if(E)E.setHandlers({connect:()=>te(E,w,f),close:()=>ne(E,w)}),E.signal(A);else{let S=(v=a[w])==null?void 0:v[f];S&&!S.isDead&&S.signal(A)}}}};if(!m)throw C("requires a config map as the first argument");if(!r&&!m.firebaseApp)throw C("config map is missing appId field");if(!g)throw C("roomId argument required");if(!o){let f=e(m);h=N(xt,ue),t=Array.isArray(f)?f:[f],o=!0,P=setInterval(()=>h=h.filter(u=>{let b=Date.now()-u.created<Ve;return b||u.destroy(),b}),Ve*1.03)}let n=t.map(()=>St),c=[],p=t.map(async(f,u)=>s(await f,await $,await ee,xe(u),pe));R([$,ee]).then(([f,u])=>{let b=async(T,_)=>{let B=await l(T,f,u);typeof B=="number"&&(n[_]=B),c[_]=setTimeout(()=>b(T,_),n[_])};p.forEach(async(T,_)=>{await T,b(await t[_],_)})});let d=H;return i[r]||(i[r]={}),i[r][g]=Fe(f=>d=f,f=>delete y[f],()=>{delete i[r][g],c.forEach(clearTimeout),p.forEach(async f=>(await f)()),clearInterval(P)})}};var et={},Me={},tt={},V={},W={},ce={},Xe={},be={},Tt="announce",nt=20,Qe=10,vt=33333,At=120333,_t=3,Lt=async e=>{if(Me[e])return Me[e];let s=(await K(e)).slice(0,nt);return Me[e]=s,tt[s]=e,s},Ye=async(e,s,l)=>e.send(G({action:Tt,info_hash:await Lt(s),peer_id:J,...l})),Ze=(e,s,l)=>console.warn(`${j}: torrent tracker ${l?"failure":"warning"} from ${e} - ${s}`),Et=We({init:e=>Ce(e,rt,_t).map(s=>{let l=Ue(s,o=>{var x,r;let t=q(o),h=t["failure reason"],P=t["warning message"],{interval:m}=t,g=tt[t.info_hash];if(h){Ze(i,h,!0);return}if(P&&Ze(i,P),m&&m*1e3>ce[i]&&W[i][g]){let a=Math.min(m*1e3,At);clearInterval(V[i][g]),ce[i]=a,V[i][g]=setInterval(W[i][g],a)}Xe[t.offer_id]||(t.offer||t.answer)&&(Xe[t.offer_id]=!0,(r=(x=be[i])[g])==null||r.call(x,t))}),{url:i}=l;return et[i]=l,be[i]={},l.ready}),subscribe:(e,s,l,i,o)=>{let{url:t}=e,h=async()=>{let P=re((await o(Qe)).map(m=>[Ae(nt),m]));be[e.url][s]=m=>{if(m.offer)i(s,{offer:m.offer,peerId:m.peer_id},(g,x)=>Ye(e,s,{answer:q(x).answer,offer_id:m.offer_id,to_peer_id:m.peer_id}));else if(m.answer){let g=P[m.offer_id];g&&i(s,{answer:m.answer,peerId:m.peer_id,peer:g.peer})}},Ye(e,s,{numwant:Qe,offers:Q(P).map(([m,{offer:g}])=>({offer_id:m,offer:g}))})};return ce[t]=vt,W[t]||(W[t]={}),W[t][s]=h,V[t]||(V[t]={}),V[t][s]=setInterval(h,ce[t]),h(),()=>{clearInterval(V[t][s]),delete be[t][s],delete W[t][s]}},announce:e=>ce[e.url]}),Mt=Je(et),rt=["tracker.webtorrent.dev","tracker.openwebtorrent.com","tracker.btorrent.xyz","tracker.files.fm:7073/announce"].map(e=>"wss://"+e);return ft(Dt);})();
+
+</script>
+<script>
 // ---------- Утилиты ----------
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3698,11 +3702,26 @@ function mobConnectHost(code) {
   try {
     mobAttachHostRoom('nostr', TRYSTERO);
     mobAttachHostRoom('mqtt', TRYMQ);
+    mobAttachHostRoom('torrent', TRYTOR);
   } catch (e) { mobStatusText('Ошибка сети: не удалось загрузить модуль связи', false); return; }
   mobStatusText('Ожидание пульта…', false);
 }
+function mobRelayCfg(strategy) {
+  if (strategy === 'nostr') return {
+    relayUrls: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.wine', 'wss://nostr.mom', 'wss://relay.nostraddress.com', 'wss://nostr.data.haus'],
+    relayRedundancy: 4
+  };
+  if (strategy === 'mqtt') return {
+    relayUrls: ['wss://mqtt.eclipseprojects.io/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'],
+    relayRedundancy: 4
+  };
+  return {
+    relayUrls: ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev'],
+    relayRedundancy: 2
+  };
+}
 function mobAttachHostRoom(strategy, T) {
-  const room = T.joinRoom({ appId: 'pivnoy-ray' }, 'game-' + mobCode);
+  const room = T.joinRoom({ appId: 'pivnoy-ray', ...mobRelayCfg(strategy) }, 'game-' + mobCode);
   const [send, recv] = room.makeAction('msg');
   mobRooms[strategy] = { room, send, recv };
   recv((d, pid) => {
@@ -3724,8 +3743,8 @@ function mobAttachHostRoom(strategy, T) {
   });
 }
 function mobAttachPultRoom(strategy) {
-  const T = strategy === 'mqtt' ? TRYMQ : TRYSTERO;
-  const room = T.joinRoom({ appId: 'pivnoy-ray' }, 'game-' + mobCode);
+  const T = strategy === 'mqtt' ? TRYMQ : strategy === 'torrent' ? TRYTOR : TRYSTERO;
+  const room = T.joinRoom({ appId: 'pivnoy-ray', ...mobRelayCfg(strategy) }, 'game-' + mobCode);
   const [send, recv] = room.makeAction('msg');
   mobRooms[strategy] = { room, send, recv };
   recv((d, pid) => {
@@ -3830,15 +3849,26 @@ function mobConnectPult() {
   err.textContent = 'Подключение…';
   try { mobAttachPultRoom('nostr'); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; return; }
   if (mobPultTimer) clearTimeout(mobPultTimer);
-  mobPultTimer = setTimeout(() => {
-    if (mobConnected) return;
-    if (mobRooms.nostr) { try { mobRooms.nostr.room.leave(); } catch (e) {} delete mobRooms.nostr; }
-    err.textContent = 'Первый канал не отвечает — пробуем запасной…';
-    try { mobAttachPultRoom('mqtt'); } catch (e) {}
+  const seq = ['mqtt', 'torrent'];
+  let idx = 0;
+  const step = () => {
+    if (mobConnected || idx >= seq.length) { if (!mobConnected) err.textContent = 'Не подключилось. Проверь код и сеть.'; return; }
+    const strat = seq[idx++];
+    err.textContent = 'Канал ' + strat + ' не отвечает — пробуем запасной…';
+    try { mobAttachPultRoom(strat); } catch (e) {}
     mobPultTimer = setTimeout(() => {
-      if (!mobConnected) err.textContent = 'Не подключилось. Проверь код и сеть.';
-    }, 15000);
-  }, 18000);
+      if (!mobConnected) {
+        if (mobRooms[strat]) { try { mobRooms[strat].room.leave(); } catch (e) {} delete mobRooms[strat]; }
+        step();
+      }
+    }, 12000);
+  };
+  mobPultTimer = setTimeout(() => {
+    if (!mobConnected) {
+      if (mobRooms.nostr) { try { mobRooms.nostr.room.leave(); } catch (e) {} delete mobRooms.nostr; }
+      step();
+    }
+  }, 12000);
 }
 function mobOnPultConnected() {
   mobOn = true; mobSwitchSet(true);
