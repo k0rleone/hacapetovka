@@ -4300,7 +4300,15 @@ function mobOnPultData(d) {
   if (d.t === 'roll') {
     if (!busy && gameStarted && !gameOver && players[current] && players[current].skip <= 0) doRoll();
   } else if (d.t === 'ok') {
-    if (actionModalOpen) { const b = document.getElementById('actionOk'); if (b) b.click(); }
+    if (actionModalOpen) {
+      const b = document.getElementById('actionOk');
+      if (b && getComputedStyle(b).display !== 'none') b.click();
+      else if (actionUnlock) actionUnlock();
+    } else if (actionUnlock) actionUnlock();
+  } else if (d.t === 'unstick') {
+    if (actionModalOpen) { if (actionUnlock) actionUnlock(); else { const b = document.getElementById('actionOk'); if (b) b.click(); } }
+    if (busy) { busy = false; updateRollButton(); }
+    mobSendState();
   } else if (d.t === 'pause') {
     setPaused(!paused);
   } else if (d.t === 'setup' && !gameStarted) {
@@ -4638,7 +4646,11 @@ document.getElementById('mobDice').addEventListener('click', () => {
   if (!s || !s.gameStarted || s.gameOver || s.busy || s.paused || (cur && cur.skip > 0)) return;
   mobSendPult({ t: 'roll' });
 });
-document.getElementById('mobOkBtn').addEventListener('click', () => mobSendPult({ t: 'ok' }));
+document.getElementById('mobOkBtn').addEventListener('click', () => {
+  const s = window.__mobLastState || {};
+  if (s.modal && s.modal.okEnabled === false) mobSendPult({ t: 'unstick' });
+  else mobSendPult({ t: 'ok' });
+});
 document.getElementById('mobStartBtn').addEventListener('click', () => { mobSendSetup(); mobSendPult({ t: 'start' }); });
 document.getElementById('mobRestartBtn').addEventListener('click', () => mobSendPult({ t: 'restart' }));
 document.getElementById('mobPauseBtn').addEventListener('click', () => mobSendPult({ t: 'pause' }));
@@ -4709,6 +4721,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.19</div>
+<div class="ver-badge">v0.20</div>
 </body>
 </html>
