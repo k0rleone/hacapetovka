@@ -742,6 +742,23 @@
   .mob-status.on { color: #46c46a; }
   .mob-note { font-size: 14px; color: #a8a8c8; margin: 4px 0 12px; text-align: center; line-height: 1.4; }
   .mob-err { color: #ff6b6b; font-size: 13px; min-height: 16px; text-align: center; margin: 4px 0; }
+  .mob-gaz {
+    position: absolute; top: 0; left: 0; right: 0;
+    background: #fff; padding: 12px 10px 9px; text-align: center;
+    border-bottom: 1px solid #ddd;
+  }
+  .mob-gaz-mast {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 700; text-transform: uppercase;
+    font-size: clamp(17px, 5.6vw, 24px); letter-spacing: 2.5px; line-height: 1.15;
+    color: #111; margin: 0 0 5px;
+  }
+  .mob-gaz-rule { border-top: 2px solid #111; border-bottom: 1px solid #111; height: 3px; }
+  .mob-gaz-sub { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 13px; color: #222; padding-top: 3px; }
+  .mob-connect-modal { padding: 22px 16px 18px; min-height: 330px; display: flex; flex-direction: column; justify-content: center; }
+  .mob-connect-modal button { margin-top: 7px; }
+  .mob-connect-modal .mob-note { margin-bottom: 10px; }
+  .mob-connect-modal input { margin-bottom: 2px; }
   #mobCodeInput {
     font-size: 26px; text-align: center; letter-spacing: 10px; width: 100%;
     background: #1a1a30; color: #fff; border: 1px solid #3a3a5e; border-radius: 8px; padding: 10px;
@@ -1093,9 +1110,14 @@
 </div>
 
 <div class="modal-backdrop" id="mobConnectModal">
-  <div class="modal">
-    <div class="modal-title">Подключение пульта</div>
-    <div class="mob-note">На экране-столе включи свитч MOB и введи здесь показанный код (4 цифры).</div>
+  <div class="mob-gaz">
+    <div class="mob-gaz-mast">ГОЛОС ХАЦАПЕТОВКИ</div>
+    <div class="mob-gaz-rule"></div>
+    <div class="mob-gaz-sub">Пивной рай</div>
+  </div>
+  <div class="modal mob-connect-modal">
+    <div class="modal-title">Подключение к игре</div>
+    <div class="mob-note">Введите 4-значный код</div>
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
     <div class="mob-err" id="mobConnErr"></div>
     <button id="mobConnectBtn">Подключиться</button>
@@ -1105,7 +1127,7 @@
 </div>
 
 <div class="mob-host-bar hidden" id="mobHostBar">
-  <span><span class="mob-emo">📱</span> <span class="mob-bar-full mob-bar-lbl">Код:</span> <b id="mobCodeText">····</b></span>
+  <span><span class="mob-bar-full mob-bar-lbl">Код:</span> <b id="mobCodeText">····</b></span>
   <span id="mobBarDot" class="mob-bar-dot dot-off"></span>
   <button id="mobBarToPult" class="secondary">📱 Это пульт</button>
   <span class="mob-bar-full mob-bar-state">Состояние подключения: <span id="mobBarDot2" class="mob-bar-dot dot-off"></span></span>
@@ -4508,6 +4530,6 @@ document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && 
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.10</div>
+<div class="ver-badge">v0.11</div>
 </body>
 </html>
