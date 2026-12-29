@@ -4002,19 +4002,24 @@ function mobConnectHost(code) {
     if (v) { mobSignUrl = v; mobSignKey = key; localStorage.setItem('mobSignUrl', key ? v + '|' + key : v); }
     return v;
   }
+  function mobFetchT(u, opts, ms) {
+    const ac = new AbortController();
+    const t = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms || 6000);
+    return fetch(u, Object.assign({}, opts, { signal: ac.signal })).finally(() => clearTimeout(t));
+  }
   function mobKvPost(ch, obj) {
     const body = JSON.stringify(obj);
     if (mobSignKey) {
-      return fetch(mobHttpsBase() + '/signaling', { method: 'POST', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ room: String(mobCode), ch: ch, body: body }) });
+      return mobFetchT(mobHttpsBase() + '/signaling', { method: 'POST', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ room: String(mobCode), ch: ch, body: body }) }, 6000);
     }
-    return fetch(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: body });
+    return mobFetchT(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: body }, 6000);
   }
   async function mobKvPoll(ch, since) {
     let r;
     if (mobSignKey) {
       const lastId = mobSupaLast[ch] || 0;
       const u = mobHttpsBase() + '/signaling?room=eq.' + encodeURIComponent(String(mobCode)) + '&ch=eq.' + encodeURIComponent(ch) + '&id=gt.' + lastId + '&select=id,body&order=id.asc';
-      r = await fetch(u, { cache: 'no-store', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey } });
+      r = await mobFetchT(u, { cache: 'no-store', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey } }, 6000);
       if (!r.ok) return null;
       const rows = await r.json();
       const msgs = [];
@@ -4027,13 +4032,32 @@ function mobConnectHost(code) {
       mobSupaLast[ch] = last;
       return { last, msgs };
     }
-    r = await fetch(mobHttpsBase() + '/poll?room=' + encodeURIComponent(mobCode) + '&ch=' + ch + '&since=' + since, { cache: 'no-store' });
+    r = await mobFetchT(mobHttpsBase() + '/poll?room=' + encodeURIComponent(mobCode) + '&ch=' + ch + '&since=' + since, { cache: 'no-store' }, 6000);
     if (!r.ok) return null;
     const arr = await r.json();
     let last = since;
     const msgs = [];
     for (const s of (arr || [])) { const n = parseInt(s, 10); if (!isNaN(n) && n > last) last = n; try { msgs.push(JSON.parse(s)); } catch (e) {} }
     return { last, msgs };
+  }
+  async function mobKvPollMulti(chs) {
+    if (!mobSignKey) return null;
+    let minId = 0;
+    for (const c of chs) { const v = mobSupaLast[c] || 0; if (minId === 0 || v < minId) minId = v; }
+    const u = mobHttpsBase() + '/signaling?room=eq.' + encodeURIComponent(String(mobCode)) + '&ch=in.(' + chs.map(encodeURIComponent).join(',') + ')&id=gt.' + minId + '&select=id,ch,body&order=id.asc';
+    const r = await mobFetchT(u, { cache: 'no-store', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey } }, 6000);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const msgs = [];
+    for (const row of (rows || [])) {
+      const id = parseInt(row && row.id, 10);
+      const ch = row && row.ch;
+      if (ch && !isNaN(id) && id > (mobSupaLast[ch] || 0)) {
+        mobSupaLast[ch] = id;
+        try { msgs.push({ ch: ch, body: JSON.parse(row && row.body) }); } catch (e) {}
+      }
+    }
+    return { msgs: msgs };
   }
   function mobGatherIce(pc, ices) {
     let done = false;
@@ -4056,7 +4080,7 @@ function mobConnectHost(code) {
       netLog('📱 Пульт подключён (резервный канал)');
       mobSendState();
       clearInterval(mobSyncTimer);
-      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 2000);
     };
     const closePeer = () => {
       if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
@@ -4089,7 +4113,7 @@ function mobConnectHost(code) {
         netLog('📱 Пульт подключён');
         mobSendState();
         clearInterval(mobSyncTimer);
-        mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+        mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 2000);
       };
       ndc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } mobOnPultData(d); };
       ndc.onclose = drop;
@@ -4105,39 +4129,21 @@ function mobConnectHost(code) {
         fbTimer = setTimeout(() => { if (!mobConnected && mobHttpsBase()) startFb(); }, 9000);
       } catch (e) {}
     };
-    let answerSince = 0, pingSince = 0;
     const poll = async () => {
       try {
-        const got = await mobKvPoll('answer', answerSince);
-        if (got) {
-          answerSince = Math.max(answerSince, got.last);
-          for (const m of got.msgs) {
-            if (m && m.t === 'answer' && m.room === code && pc && pc.signalingState === 'have-local-offer') {
+        const gm = await mobKvPollMulti(['answer', 'ping', 'cmd']);
+        if (gm) {
+          for (const item of gm.msgs) {
+            const m = item.body;
+            if (item.ch === 'answer' && m && m.t === 'answer' && m.room === code && pc && pc.signalingState === 'have-local-offer') {
               await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
               for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
-            }
-          }
-        }
-      } catch (e) {}
-      try {
-        const gp = await mobKvPoll('ping', pingSince);
-        if (gp) {
-          pingSince = Math.max(pingSince, gp.last);
-          for (const m of gp.msgs) {
-            if (m && m.t === 'reconnect' && m.room === code) {
+            } else if (item.ch === 'ping' && m && m.t === 'reconnect' && m.room === code && !(m.ts && Date.now() - m.ts > 20000)) {
               mobFb = false;
               if (mobConnected) { mobConnected = false; mobPeerPid = null; clearInterval(mobSyncTimer); mobStatusText('Пульт переподключается…', false); }
               closePeer();
               buildPeer();
-            }
-          }
-        }
-      } catch (e) {}
-      try {
-        const gc = await mobKvPoll('cmd', 0);
-        if (gc) {
-          for (const m of gc.msgs) {
-            if (m && m.t && !(m.ts && Date.now() - m.ts > 20000)) {
+            } else if (item.ch === 'cmd' && m && m.t && !(m.ts && Date.now() - m.ts > 20000)) {
               if (!mobConnected && mobHttpsBase()) startFb();
               mobOnPultData(m);
             }
@@ -4146,7 +4152,7 @@ function mobConnectHost(code) {
       } catch (e) {}
       if (mobConnected && dc && dc.readyState !== 'open') drop();
       if (!mobConnected && !pc && !mobFb) buildPeer();
-      setTimeout(poll, 500);
+      setTimeout(poll, mobFb ? 1000 : 500);
     };
     poll();
   }
@@ -4221,7 +4227,7 @@ function mobConnectHost(code) {
           }
         }
       } catch (e) {}
-      setTimeout(poll, 500);
+      setTimeout(poll, mobFb ? 1000 : 500);
     };
     poll();
   }
@@ -4389,7 +4395,7 @@ function mobConnectPult(codeOverride) {
       mobConnSetProgress(0, '');
       return;
     }
-    try { mobKvPost('ping', { t: 'reconnect', room: code }); } catch (e) {}
+    try { mobKvPost('ping', { t: 'reconnect', room: code, ts: Date.now() }); } catch (e) {}
   }
   const seq = [];
   if (mobHttpsBase()) seq.push('https');
@@ -4445,7 +4451,17 @@ function mobOnPultConnected() {
   mobRenderDice(document.getElementById('mobDice'), 5);
   mobSendPult({ t: 'hello' });
 }
-function renderMobState(d) {
+  let mobPltTimerBase = null;
+  function mobPultTickTimer() {
+    if (!mobPltTimerBase) return;
+    const b = mobPltTimerBase;
+    const el = document.getElementById('mobTimerDisplay');
+    if (!el || b.paused || b.ms === null || b.ms === undefined) return;
+    el.textContent = formatTime(b.ms + (Date.now() - b.t));
+  }
+  setInterval(mobPultTickTimer, 1000);
+  function renderMobState(d) {
+  mobPltTimerBase = { ms: d.timerMs, t: Date.now(), paused: !!d.paused };
   document.getElementById('mobTimerDisplay').textContent = d.paused ? ('⏸ ' + formatTime(d.timerMs || 0)) : (d.timerMs === null ? '00:00' : formatTime(d.timerMs));
   const tg = document.getElementById('mobTimerGroups');
   const tHtml = (d.timers || []).map(x => `<div class="t-group t-${x.cls}"><div class="t-line">${x.line}</div><div class="t-timer">${x.left}</div></div>`).join('');
@@ -4687,6 +4703,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.17</div>
+<div class="ver-badge">v0.18</div>
 </body>
 </html>
