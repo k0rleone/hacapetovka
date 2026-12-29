@@ -1128,6 +1128,8 @@
     <button id="mobConnectBtn">Подключиться</button>
     <button id="mobConnToHost" class="secondary">🖥 Это стол — карта на весь экран</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
+    <div class="mob-note" style="margin-top:12px;margin-bottom:6px">Адрес signaling (HTTPS-канал, необязательно):</div>
+    <input id="mobSignInput2" type="text" autocomplete="off" placeholder="адрес signaling или URL|ключ Supabase" style="font-size:13px">
   </div>
 </div>
 
@@ -3898,7 +3900,10 @@ function mobIsMobile() {
 }
 mobSwitchEl.addEventListener('click', () => {
   if (mobOn) { mobOff(); return; }
-  document.getElementById('mobSignInput').value = localStorage.getItem('mobSignUrl') || '';
+  const sii = document.getElementById('mobSignInput');
+  if (sii) sii.value = localStorage.getItem('mobSignUrl') || '';
+  const sij = document.getElementById('mobSignInput2');
+  if (sij) sij.value = localStorage.getItem('mobSignUrl') || '';
   if (mobIsMobile()) {
     mobStartPult();
   } else {
@@ -3971,7 +3976,8 @@ function mobConnectHost(code) {
   function mobHttpsBase() { return mobSignUrl.replace(/\/+$/, ''); }
   function mobReadSignUrl() {
     const i1 = document.getElementById('mobSignInput');
-    let v = ((i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
+    const i2 = document.getElementById('mobSignInput2');
+    let v = ((i2 && i2.value.trim()) || (i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
     let key = '';
     const bar = v.indexOf('|');
     if (bar > 0) { key = v.slice(bar + 1).trim(); v = v.slice(0, bar).trim().replace(/\/+$/, ''); }
@@ -4253,6 +4259,8 @@ function mobStartPult() {
   document.getElementById('mobConnErr').textContent = '';
   const inp = document.getElementById('mobCodeInput');
   inp.value = '';
+  const si = document.getElementById('mobSignInput2');
+  if (si) si.value = localStorage.getItem('mobSignUrl') || '';
   mobWasConnected = false;
   mobPultStatusText(false); mobPultLeaveUpdate();
   setTimeout(() => inp.focus(), 50);
@@ -4268,7 +4276,7 @@ function mobConnectPult(codeOverride) {
   const seq = [];
   if (mobHttpsBase()) seq.push('https');
   seq.push('nostr', 'mqtt', 'torrent');
-  err.textContent = 'Подключение…';
+  err.textContent = mobHttpsBase() ? 'Подключение…' : 'Подключение… (без HTTPS-канала, публичные каналы)';
   const connT0 = Date.now();
   if (mobConnProgress) clearInterval(mobConnProgress);
   mobConnProgress = setInterval(() => {
@@ -4551,6 +4559,6 @@ document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && 
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.12</div>
+<div class="ver-badge">v0.13</div>
 </body>
 </html>
