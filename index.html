@@ -759,6 +759,11 @@
   .mob-connect-modal button { margin-top: 7px; }
   .mob-connect-modal .mob-note { margin-bottom: 10px; }
   .mob-connect-modal input { margin-bottom: 2px; }
+  .mob-pult-progress-wrap { height: 4px; background: #23233f; display: none; }
+  .mob-pult-progress-wrap.on { display: block; }
+  .mob-pult-progress { height: 100%; width: 0%; background: #4a6cf7; transition: width 0.3s; }
+  .mob-pult .mob-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .mob-pult-head button { width: auto; flex: none; }
   .mob-progress-wrap { height: 6px; background: #23233f; border-radius: 4px; overflow: hidden; margin: 6px 0 3px; }
   .mob-progress { height: 100%; width: 0%; background: #4a6cf7; border-radius: 4px; transition: width 0.3s; }
   .mob-progress-pct { font-size: 12px; color: #8a8ab8; text-align: center; min-height: 15px; }
@@ -1146,8 +1151,9 @@
 <div class="mob-pult hidden" id="mobPult">
   <div class="mob-pult-head">
     <span id="mobPultStatus" class="mob-status off">Не подключено</span>
-    <button id="mobPultLeave" class="secondary">Отключиться</button>
+    <button id="mobPultLeave" class="secondary" title="Переподключиться">Отключиться</button>
   </div>
+  <div class="mob-pult-progress-wrap" id="mobPultBarWrap"><div class="mob-pult-progress" id="mobPultBar"></div></div>
   <div class="mob-pult-body">
     <div class="card collapsed" id="mobTimerCard">
       <div class="card-title">⏱ Таймер партии <span class="arrow">▼</span></div>
@@ -3870,14 +3876,19 @@ function mobConnSetProgress(p, txt) {
   const pc = document.getElementById('mobConnPct');
   if (bar) bar.style.width = Math.round(p) + '%';
   if (pc) pc.textContent = txt;
+  const wb = document.getElementById('mobPultBarWrap');
+  const pb = document.getElementById('mobPultBar');
+  if (wb) wb.classList.toggle('on', p > 0);
+  if (pb) pb.style.width = Math.round(p) + '%';
+  if (p > 0 && p < 100) mobPultStatusText(false, 'Подключение… ' + Math.round(p) + '%');
 }
-function mobPultStatusText(ok) {
+function mobPultStatusText(ok, txt) {
   const el = document.getElementById('mobPultStatus');
-  if (el) { el.textContent = ok ? 'Подключено' : 'Не подключено'; el.classList.toggle('on', !!ok); el.classList.toggle('off', !ok); }
+  if (el) { el.textContent = txt || (ok ? 'Подключено' : 'Не подключено'); el.classList.toggle('on', !!ok); el.classList.toggle('off', !ok); }
 }
 function mobPultLeaveUpdate() {
   const b = document.getElementById('mobPultLeave');
-  if (b) b.textContent = mobConnected ? 'Отключиться' : 'Переподключиться';
+  if (b) { b.textContent = mobConnected ? 'Отключиться' : '↻'; b.title = mobConnected ? 'Отключиться' : 'Переподключиться'; }
 }
 function mobPultLost() {
   if (!mobConnected) return;
@@ -3913,6 +3924,7 @@ mobSwitchEl.addEventListener('click', () => {
 function mobOff() {
   mobOn = false; mobRole = null; mobWasConnected = false;
   if (mobConnProgress) { clearInterval(mobConnProgress); mobConnProgress = null; }
+  mobConnSetProgress(0, '');
   mobSwitchSet(false);
   document.body.classList.remove('mob-host', 'mob-pult', 'mob-role-pult');
   mobCloseRooms();
@@ -4028,59 +4040,78 @@ function mobConnectHost(code) {
   function mobAttachHttpsHost() {
     if (!mobHttpsBase()) return;
     const code = mobCode;
-    const pc = new RTCPeerConnection(MOB_RTC_CFG);
-    const dc = pc.createDataChannel('msg');
-    const ices = [];
-    dc.onopen = () => {
-      if (mobConnected) return;
-      mobPeerPid = 'https'; mobPeerStrategy = 'https'; mobConnected = true;
-      mobStatusText('Пульт подключён 🟢');
-      netLog('📱 Пульт подключён');
-      mobSendState();
-      clearInterval(mobSyncTimer);
-      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+    let pc = null, dc = null;
+    const closePeer = () => {
+      if (pc) { try { pc.close(); } catch (e) {} }
+      pc = null; dc = null;
     };
-    dc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } mobOnPultData(d); };
     const drop = () => {
       if (!mobConnected) return;
       mobConnected = false; mobPeerPid = null;
       mobStatusText('Ожидание пульта…', false);
       clearInterval(mobSyncTimer);
-      try { pc.close(); } catch (e) {}
-      pc = null;
+      closePeer();
     };
-    dc.onclose = drop;
-    pc.oniceconnectionstatechange = () => {
-      const st = pc.iceConnectionState;
-      if (st === 'checking' && !mobConnected) mobStatusText('Соединяемся…', false);
-      if (st === 'disconnected' || st === 'failed' || st === 'closed') drop();
-    };
-    (async () => {
+    const buildPeer = async () => {
+      const ices = [];
+      const npc = new RTCPeerConnection(MOB_RTC_CFG);
+      const ndc = npc.createDataChannel('msg');
+      pc = npc; dc = ndc;
+      mobRooms.https = { room: npc, send: (d) => { try { ndc.send(JSON.stringify(d)); } catch (e) {} }, recv: null };
+      ndc.onopen = () => {
+        if (mobConnected) return;
+        mobPeerPid = 'https'; mobPeerStrategy = 'https'; mobConnected = true;
+        mobStatusText('Пульт подключён 🟢');
+        netLog('📱 Пульт подключён');
+        mobSendState();
+        clearInterval(mobSyncTimer);
+        mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+      };
+      ndc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } mobOnPultData(d); };
+      ndc.onclose = drop;
+      npc.oniceconnectionstatechange = () => {
+        const st = npc.iceConnectionState;
+        if (st === 'checking' && !mobConnected) mobStatusText('Соединяемся…', false);
+        if (st === 'disconnected' || st === 'failed' || st === 'closed') drop();
+      };
       try {
-        await pc.setLocalDescription(await pc.createOffer());
-        await mobGatherIce(pc, ices);
-        await mobKvPost('offer', { t: 'offer', room: code, sdp: pc.localDescription.sdp, ice: ices });
-        let since = 0;
-        const poll = async () => {
-          if (!mobRooms.https) return;
-          try {
-            const got = await mobKvPoll('answer', since);
-            if (got) {
-              since = got.last;
-              for (const m of got.msgs) {
-                if (m && m.t === 'answer' && m.room === code && pc && pc.signalingState === 'have-local-offer') {
-                  await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
-                  for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
-                }
-              }
-            }
-          } catch (e) {}
-          setTimeout(poll, 500);
-        };
-        poll();
+        await npc.setLocalDescription(await npc.createOffer());
+        await mobGatherIce(npc, ices);
+        await mobKvPost('offer', { t: 'offer', room: code, sdp: npc.localDescription.sdp, ice: ices });
       } catch (e) {}
-    })();
-    mobRooms.https = { room: pc, send: (d) => { try { dc.send(JSON.stringify(d)); } catch (e) {} }, recv: null };
+    };
+    let answerSince = 0, pingSince = 0;
+    const poll = async () => {
+      try {
+        const got = await mobKvPoll('answer', answerSince);
+        if (got) {
+          answerSince = Math.max(answerSince, got.last);
+          for (const m of got.msgs) {
+            if (m && m.t === 'answer' && m.room === code && pc && pc.signalingState === 'have-local-offer') {
+              await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+              for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
+            }
+          }
+        }
+      } catch (e) {}
+      try {
+        const gp = await mobKvPoll('ping', pingSince);
+        if (gp) {
+          pingSince = Math.max(pingSince, gp.last);
+          for (const m of gp.msgs) {
+            if (m && m.t === 'reconnect' && m.room === code) {
+              if (mobConnected) { mobConnected = false; mobPeerPid = null; clearInterval(mobSyncTimer); mobStatusText('Пульт переподключается…', false); }
+              closePeer();
+              buildPeer();
+            }
+          }
+        }
+      } catch (e) {}
+      if (mobConnected && dc && dc.readyState !== 'open') drop();
+      if (!mobConnected && !pc) buildPeer();
+      setTimeout(poll, 500);
+    };
+    poll();
   }
   function mobAttachHttpsPult() {
     if (!mobHttpsBase()) return;
@@ -4088,13 +4119,14 @@ function mobConnectHost(code) {
     let since = 0;
     let pc = null, dc = null;
     const poll = async () => {
-      if (mobConnected || (pc && pc.signalingState === 'have-remote-offer')) return;
+      if (mobConnected) return;
       try {
         const got = await mobKvPoll('offer', since);
-        if (got && !pc) {
+        if (got) {
           since = got.last;
           for (const m of got.msgs) {
-            if (m && m.t === 'offer' && m.room === code && !pc) {
+            if (m && m.t === 'offer' && m.room === code) {
+              if (pc) { try { pc.close(); } catch (e3) {} pc = null; }
               pc = new RTCPeerConnection(MOB_RTC_CFG);
               pc.ondatachannel = (e) => {
                 dc = e.channel;
@@ -4285,6 +4317,7 @@ function mobConnectPult(codeOverride) {
   if (Object.keys(mobRooms).length) mobCloseRooms();
   mobSupaLast = {};
   mobReadSignUrl();
+  if (typeof codeOverride === 'string' && mobHttpsBase()) { try { mobKvPost('ping', { t: 'reconnect', room: code }); } catch (e) {} }
   const seq = [];
   if (mobHttpsBase()) seq.push('https');
   seq.push('nostr', 'mqtt', 'torrent');
@@ -4305,8 +4338,9 @@ function mobConnectPult(codeOverride) {
     if (idx >= rest.length) {
       attempt++;
       if (attempt < 2) { idx = 0; step(); return; }
-      err.textContent = 'Не подключилось. Проверь код и сеть или нажми «Переподключиться».';
+      err.textContent = 'Не подключилось. Проверь код и сеть или нажми ↻.';
       clearInterval(mobConnProgress); mobConnProgress = null; mobConnSetProgress(0, '');
+      mobPultStatusText(false);
       return;
     }
     const strat = rest[idx++];
@@ -4325,7 +4359,7 @@ function mobConnectPult(codeOverride) {
       if (fr) { try { fr.room.leave && fr.room.leave(); } catch (e) {} delete mobRooms[seq[0]]; }
       step();
     }
-  }, 6000);
+  }, mobHttpsBase() ? 12000 : 6000);
 }
 function mobOnPultConnected() {
   mobOn = true; mobSwitchSet(true);
@@ -4334,6 +4368,7 @@ function mobOnPultConnected() {
   document.getElementById('mobPult').classList.remove('hidden');
   mobWasConnected = true;
   mobPultStatusText(true); mobPultLeaveUpdate();
+  mobConnSetProgress(0, '');
   mobRenderDice(document.getElementById('mobDice'), 5);
   mobSendPult({ t: 'hello' });
 }
@@ -4579,6 +4614,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.15</div>
+<div class="ver-badge">v0.16</div>
 </body>
 </html>
