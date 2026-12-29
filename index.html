@@ -4567,10 +4567,18 @@ if (mobIsMobile()) {
   const _hb = document.getElementById('mobHostBar');
   if (_hb) _hb.classList.add('collapsed');
 }
-document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && document.hidden) mobPultLost(); });
+document.addEventListener('visibilitychange', () => {
+  if (mobRole !== 'pult') return;
+  if (document.hidden) { mobPultLost(); return; }
+  if (mobWasConnected && !mobConnected && !mobConnProgress) {
+    setTimeout(() => {
+      if (mobRole === 'pult' && mobWasConnected && !mobConnected) { mobCloseRooms(); mobConnectPult(mobCode); }
+    }, 700);
+  }
+});
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.14</div>
+<div class="ver-badge">v0.15</div>
 </body>
 </html>
