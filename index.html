@@ -698,7 +698,9 @@
     .newspaper-head .demo-mark { font-size: 26px; letter-spacing: 3px; }
   }
   /* ---------- Режим пульта (Mob) ---------- */
+  .ver-badge { position: fixed; left: 10px; bottom: 10px; z-index: 400; font-size: 11px; letter-spacing: 0.4px; color: rgba(255,255,255,0.55); background: rgba(13,13,26,0.65); border: 1px solid rgba(255,255,255,0.12); padding: 2px 9px; border-radius: 10px; pointer-events: none; }
   body.mob-host .side { display: none; }
+  body.mob-role-pult .board-scroll, body.mob-role-pult .side { display: none !important; }
   .mob-host-bar {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
     z-index: 90; display: flex; align-items: center; gap: 12px;
@@ -970,6 +972,8 @@
   <div class="modal">
     <div class="modal-title">Режим пульта</div>
     <div class="mob-note">Этот экран — стол с картой, телефон — пульт: на телефоне открой этот же файл, включи MOB и введи код стола.</div>
+    <div class="mob-note">Адрес signaling (HTTPS-канал, необязательно):</div>
+    <input id="mobSignInput" type="text" autocomplete="off" placeholder="https://имя.deno.dev" style="font-size:13px">
     <button id="mobRoleHost">🖥 Это стол — карта на весь экран</button>
     <button id="mobRolePult" class="secondary">📱 Это телефон — подключиться по коду</button>
     <button id="mobRoleCancel" class="secondary">Отмена</button>
@@ -981,6 +985,8 @@
     <div class="modal-title">Подключение пульта</div>
     <div class="mob-note">На экране-столе включи свитч MOB и введи здесь показанный код (4 цифры).</div>
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
+    <div class="mob-note">Адрес signaling (HTTPS-канал, необязательно — тот же, что на столе):</div>
+    <input id="mobSignInput2" type="text" autocomplete="off" placeholder="https://имя.deno.dev" style="font-size:13px">
     <div class="mob-err" id="mobConnErr"></div>
     <button id="mobConnectBtn">Подключиться</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
@@ -3664,7 +3670,7 @@ mobSwitchEl.addEventListener('click', () => {
 function mobOff() {
   mobOn = false; mobRole = null;
   mobSwitchSet(false);
-  document.body.classList.remove('mob-host', 'mob-pult');
+  document.body.classList.remove('mob-host', 'mob-pult', 'mob-role-pult');
   mobCloseRooms();
   if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
   if (mobSyncTimer) { clearInterval(mobSyncTimer); mobSyncTimer = null; }
@@ -3700,12 +3706,141 @@ function mobConnectHost(code) {
   document.getElementById('mobCodeText').textContent = code;
   mobStatusText('Поднимаем комнату…', false);
   try {
+    mobReadSignUrl();
+    mobAttachHttpsHost();
     mobAttachHostRoom('nostr', TRYSTERO);
     mobAttachHostRoom('mqtt', TRYMQ);
     mobAttachHostRoom('torrent', TRYTOR);
   } catch (e) { mobStatusText('Ошибка сети: не удалось загрузить модуль связи', false); return; }
   mobStatusText('Ожидание пульта…', false);
 }
+  // ---------- Канал «HTTPS-поллинг» через свой signaling-сервер ----------
+  const MOB_RTC_CFG = {
+    iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+    ]
+  };
+  let mobSignUrl = '';
+  function mobHttpsBase() { return mobSignUrl.replace(/\/+$/, ''); }
+  function mobReadSignUrl() {
+    const i2 = document.getElementById('mobSignInput2');
+    const i1 = document.getElementById('mobSignInput');
+    let v = ((i2 && i2.value.trim()) || (i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
+    if (v && !/^https?:\/\//.test(v)) v = 'https://' + v;
+    if (v) { mobSignUrl = v; localStorage.setItem('mobSignUrl', v); }
+    return v;
+  }
+  function mobKvPost(ch, obj) {
+    return fetch(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: JSON.stringify(obj) });
+  }
+  async function mobKvPoll(ch, since) {
+    const r = await fetch(mobHttpsBase() + '/poll?room=' + encodeURIComponent(mobCode) + '&ch=' + ch + '&since=' + since, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const arr = await r.json();
+    let last = since;
+    const msgs = [];
+    for (const s of (arr || [])) { const n = parseInt(s, 10); if (!isNaN(n) && n > last) last = n; try { msgs.push(JSON.parse(s)); } catch (e) {} }
+    return { last, msgs };
+  }
+  function mobGatherIce(pc, ices) {
+    let done = false;
+    pc.onicecandidate = (e) => { if (e.candidate) ices.push(e.candidate); else done = true; };
+    return new Promise((res) => { const t0 = Date.now(); const w = () => { if (done || Date.now() - t0 > 2500) res(); else setTimeout(w, 120); }; w(); });
+  }
+  function mobAttachHttpsHost() {
+    if (!mobHttpsBase()) return;
+    const code = mobCode;
+    const pc = new RTCPeerConnection(MOB_RTC_CFG);
+    const dc = pc.createDataChannel('msg');
+    const ices = [];
+    dc.onopen = () => {
+      if (mobConnected) return;
+      mobPeerPid = 'https'; mobPeerStrategy = 'https'; mobConnected = true;
+      mobStatusText('Пульт подключён 🟢');
+      mobSendState();
+      clearInterval(mobSyncTimer);
+      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+    };
+    dc.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (x) { return; } mobOnPultData(d); };
+    const drop = () => {
+      if (!mobConnected) return;
+      mobConnected = false; mobPeerPid = null;
+      mobStatusText('Ожидание пульта…', false);
+      clearInterval(mobSyncTimer);
+    };
+    dc.onclose = drop;
+    pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'disconnected' || st === 'failed' || st === 'closed') drop(); };
+    (async () => {
+      try {
+        await pc.setLocalDescription(await pc.createOffer());
+        await mobGatherIce(pc, ices);
+        await mobKvPost('offer', { t: 'offer', room: code, sdp: pc.localDescription.sdp, ice: ices });
+        let since = 0;
+        const poll = async () => {
+          if (!mobRooms.https) return;
+          try {
+            const got = await mobKvPoll('answer', since);
+            if (got) {
+              since = got.last;
+              for (const m of got.msgs) {
+                if (m && m.t === 'answer' && m.room === code && pc && pc.signalingState === 'have-local-offer') {
+                  await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+                  for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
+                }
+              }
+            }
+          } catch (e) {}
+          setTimeout(poll, 1500);
+        };
+        poll();
+      } catch (e) {}
+    })();
+    mobRooms.https = { room: pc, send: (d) => { try { dc.send(JSON.stringify(d)); } catch (e) {} }, recv: null };
+  }
+  function mobAttachHttpsPult() {
+    if (!mobHttpsBase()) return;
+    const code = mobCode;
+    let since = 0;
+    let pc = null, dc = null;
+    const poll = async () => {
+      if (mobConnected || (pc && pc.signalingState === 'have-remote-offer')) return;
+      try {
+        const got = await mobKvPoll('offer', since);
+        if (got && !pc) {
+          since = got.last;
+          for (const m of got.msgs) {
+            if (m && m.t === 'offer' && m.room === code && !pc) {
+              pc = new RTCPeerConnection(MOB_RTC_CFG);
+              pc.ondatachannel = (e) => {
+                dc = e.channel;
+                mobRooms.https = { room: pc, send: (d) => { try { dc.send(JSON.stringify(d)); } catch (x) {} }, recv: null };
+                dc.onopen = () => {
+                  mobConnected = true; mobPeerPid = 'https'; mobPeerStrategy = 'https';
+                  if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
+                  mobOnPultConnected();
+                };
+                dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2.s); else if (d2.t === 'dice') mobPultDice(d2.v); };
+                const drop2 = () => { if (mobConnected) { mobConnected = false; mobPeerPid = null; mobStatusText('Не подключено 🔴'); } };
+                dc.onclose = drop2;
+                pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'failed' || st === 'closed') drop2(); };
+              };
+              await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+              for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
+              const ices = [];
+              await pc.setLocalDescription(await pc.createAnswer());
+              await mobGatherIce(pc, ices);
+              await mobKvPost('answer', { t: 'answer', room: code, sdp: pc.localDescription.sdp, ice: ices });
+            }
+          }
+        }
+      } catch (e) {}
+      if (!mobConnected) setTimeout(poll, 1300);
+    };
+    poll();
+  }
 function mobRelayCfg(strategy) {
   if (strategy === 'nostr') return {
     relayUrls: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.wine', 'wss://nostr.mom', 'wss://relay.nostraddress.com', 'wss://nostr.data.haus'],
@@ -3743,6 +3878,7 @@ function mobAttachHostRoom(strategy, T) {
   });
 }
 function mobAttachPultRoom(strategy) {
+  if (strategy === 'https') { mobAttachHttpsPult(); return; }
   const T = strategy === 'mqtt' ? TRYMQ : strategy === 'torrent' ? TRYTOR : TRYSTERO;
   const room = T.joinRoom({ appId: 'pivnoy-ray', ...mobRelayCfg(strategy) }, 'game-' + mobCode);
   const [send, recv] = room.makeAction('msg');
@@ -3832,6 +3968,7 @@ function mobSendState() {
 // ---------- Сторона пульта ----------
 function mobStartPult() {
   mobRole = 'pult';
+  document.body.classList.add('mob-role-pult');
   document.getElementById('mobRoleModal').classList.remove('show');
   const m = document.getElementById('mobConnectModal');
   m.classList.add('show');
@@ -3846,26 +3983,31 @@ function mobConnectPult() {
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Введи код из 4 цифр'; return; }
   mobCode = code;
   if (Object.keys(mobRooms).length) mobCloseRooms();
+  mobReadSignUrl();
+  const seq = [];
+  if (mobHttpsBase()) seq.push('https');
+  seq.push('nostr', 'mqtt', 'torrent');
   err.textContent = 'Подключение…';
-  try { mobAttachPultRoom('nostr'); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; return; }
+  try { mobAttachPultRoom(seq[0]); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; return; }
   if (mobPultTimer) clearTimeout(mobPultTimer);
-  const seq = ['mqtt', 'torrent'];
+  const rest = seq.slice(1);
   let idx = 0;
   const step = () => {
-    if (mobConnected || idx >= seq.length) { if (!mobConnected) err.textContent = 'Не подключилось. Проверь код и сеть.'; return; }
-    const strat = seq[idx++];
+    if (mobConnected || idx >= rest.length) { if (!mobConnected) err.textContent = 'Не подключилось. Проверь код и сеть.'; return; }
+    const strat = rest[idx++];
     err.textContent = 'Канал ' + strat + ' не отвечает — пробуем запасной…';
     try { mobAttachPultRoom(strat); } catch (e) {}
     mobPultTimer = setTimeout(() => {
       if (!mobConnected) {
-        if (mobRooms[strat]) { try { mobRooms[strat].room.leave(); } catch (e) {} delete mobRooms[strat]; }
+        if (mobRooms[strat]) { try { mobRooms[strat].room.leave && mobRooms[strat].room.leave(); } catch (e) {} delete mobRooms[strat]; }
         step();
       }
     }, 12000);
   };
   mobPultTimer = setTimeout(() => {
     if (!mobConnected) {
-      if (mobRooms.nostr) { try { mobRooms.nostr.room.leave(); } catch (e) {} delete mobRooms.nostr; }
+      const fr = mobRooms[seq[0]];
+      if (fr) { try { fr.room.leave && fr.room.leave(); } catch (e) {} delete mobRooms[seq[0]]; }
       step();
     }
   }, 12000);
@@ -3993,5 +4135,6 @@ document.getElementById('mobPlayerCount').addEventListener('change', () => {
 });
 document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListener('click', () => t.closest('.card').classList.toggle('collapsed')));
 </script>
+<div class="ver-badge">v0.2.0-mob · 29.12 · test</div>
 </body>
 </html>
