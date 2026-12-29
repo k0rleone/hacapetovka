@@ -774,7 +774,7 @@
   #mobStartBtn { padding: 6px 12px; font-size: 14px; line-height: 1.2; }
   .mob-turn-btns {
     display: flex; flex-direction: column; gap: 4px;
-    flex: 0 0 auto; width: 109px; height: 104px;
+    flex: 0 0 auto; width: 128px; height: 104px;
     overflow: hidden;
   }
   .mob-turn-btns button {
@@ -815,6 +815,9 @@
   .mob-pult .t-group .t-timer { font-size: 14px; }
   .mob-ok-text { font-size: 14px; line-height: 1.38; margin-bottom: 8px; max-height: 30vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .mob-hint { font-size: 11px; color: #8a8ab8; margin: 0 0 6px; text-align: center; }
+  .mob-count-btns { display: flex; gap: 5px; margin-top: 6px; }
+  .mob-count-btns button { flex: 1 1 0; min-width: 0; margin: 0; padding: 8px 0; font-size: 15px; }
+  .mob-count-btns button:not(.on) { background: #23233f; color: #9a9ac0; border-color: #3a3a5e; }
   .mob-setup-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
   .mob-setup-row input { flex: 1; min-width: 0; font-size: 16px; padding: 5px 8px; }
   .mob-gpick { display: flex; gap: 4px; }
@@ -1121,12 +1124,11 @@
       <div class="card-title">🎲 Настройка и ход <span class="arrow">▼</span></div>
       <div class="card-body">
         <div id="mobSetupBlock">
-          <div class="mob-hint">Пол и цвет меняются до старта партии</div>
           <div class="field mob-count-field">
             <label>Количество игроков</label>
-            <select id="mobPlayerCount">
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
-            </select>
+            <div class="mob-count-btns" id="mobCountBtns">
+              <button type="button" data-n="1">1</button><button type="button" data-n="2" class="on">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button>
+            </div>
           </div>
           <div id="mobSetupRows"></div>
           <button id="mobStartBtn">▶ Начать игру</button>
@@ -2364,6 +2366,14 @@ function diceFaceHtml(n) {
   return `<span class="mini-dice" aria-label="${n}">${cells}</span>`;
 }
 
+function netLog(text) {
+  const lg = document.getElementById('log');
+  if (!lg) return;
+  const last = lg.lastElementChild;
+  if (last && last.dataset && last.dataset.net) { last.textContent = text; lg.scrollTop = lg.scrollHeight; return; }
+  log(text, 'info', false);
+  if (lg.lastElementChild) lg.lastElementChild.dataset.net = '1';
+}
 function log(text, cls = '', html = false) {
   const el = document.getElementById('log');
   if (!el) return;
@@ -3956,6 +3966,7 @@ function mobConnectHost(code) {
       if (mobConnected) return;
       mobPeerPid = 'https'; mobPeerStrategy = 'https'; mobConnected = true;
       mobStatusText('Пульт подключён 🟢');
+      netLog('📱 Пульт подключён');
       mobSendState();
       clearInterval(mobSyncTimer);
       mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
@@ -4109,6 +4120,7 @@ function mobOnPultData(d) {
   } else if (d.t === 'setup' && !gameStarted) {
     if (!Array.isArray(d.players)) return;
     const n = Math.min(6, Math.max(1, d.players.length));
+    netLog('⚙ Настройки с пульта: ' + n + ' игр.');
     if (String(playerCountEl.value) !== String(n)) { playerCountEl.value = String(n); buildPlayerInputs(); }
     d.players.slice(0, n).forEach((p, i) => {
       const inp = document.getElementById('pname' + i);
@@ -4126,8 +4138,8 @@ function mobOnPultData(d) {
     });
     mobSendState();
   }
-  else if (d.t === 'start' && !gameStarted) { startGame(); }
-  else if (d.t === 'restart' && gameStarted) { restart(); }
+  else if (d.t === 'start' && !gameStarted) { netLog('▶ Пульт: старт партии'); startGame(); }
+  else if (d.t === 'restart' && gameStarted) { netLog('🔄 Пульт: новая партия'); restart(); }
 }
 function mobSendState() {
   if (mobRole !== 'host' || !mobConnected) return;
@@ -4292,8 +4304,7 @@ function renderMobState(d) {
 }
 function renderMobSetup(s) {
   const wrap = document.getElementById('mobSetupRows');
-  const sel = document.getElementById('mobPlayerCount');
-  if (String(sel.value) !== String(s.count)) sel.value = String(s.count);
+  document.querySelectorAll('#mobCountBtns button').forEach(b => b.classList.toggle('on', +b.dataset.n === (s.count || 2)));
   const key = JSON.stringify(s);
   if (wrap.dataset.sig === key) return;
   wrap.dataset.sig = key;
@@ -4339,7 +4350,8 @@ function mobSendSetup(force) {
   if (mobRole !== 'pult' || !mobConnected) return;
   const wrap = document.getElementById('mobSetupRows');
   const rows = Array.from(wrap.querySelectorAll('.mob-setup-row'));
-  const n = force && force.count ? force.count : (rows.length || 2);
+  const btnOn = document.querySelector('#mobCountBtns button.on');
+  const n = force && force.count ? force.count : (btnOn ? +btnOn.dataset.n : (rows.length || 2));
   const players = [];
   for (let i = 0; i < n; i++) {
     const row = rows[i];
@@ -4349,7 +4361,7 @@ function mobSendSetup(force) {
       color: row ? (row.dataset.color || PLAYER_PIECES[i]?.color || PLAYER_PIECES[0].color) : (PLAYER_PIECES[i]?.color || PLAYER_PIECES[0].color)
     });
   }
-  try { mobConn.send({ t: 'setup', players }); } catch (e) {}
+  mobSendPult({ t: 'setup', players });
 }
 function mobPultDice(finalValue) {
   const el = document.getElementById('mobDice');
@@ -4395,7 +4407,7 @@ document.getElementById('mobDice').addEventListener('click', () => {
   mobSendPult({ t: 'roll' });
 });
 document.getElementById('mobOkBtn').addEventListener('click', () => mobSendPult({ t: 'ok' }));
-document.getElementById('mobStartBtn').addEventListener('click', () => mobSendPult({ t: 'start' }));
+document.getElementById('mobStartBtn').addEventListener('click', () => { mobSendSetup(); mobSendPult({ t: 'start' }); });
 document.getElementById('mobRestartBtn').addEventListener('click', () => mobSendPult({ t: 'restart' }));
 document.getElementById('mobPauseBtn').addEventListener('click', () => mobSendPult({ t: 'pause' }));
 document.getElementById('mobCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') mobConnectPult(); });
@@ -4437,13 +4449,24 @@ document.getElementById('mobSetupRows').addEventListener('click', (e) => {
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   mobSendSetup();
 });
-document.getElementById('mobPlayerCount').addEventListener('change', () => {
-  mobSendSetup({ count: +document.getElementById('mobPlayerCount').value });
+document.getElementById('mobCountBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-n]');
+  if (!b) return;
+  document.querySelectorAll('#mobCountBtns button').forEach(x => x.classList.toggle('on', x === b));
+  mobSendSetup({ count: +b.dataset.n });
 });
 document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListener('click', () => t.closest('.card').classList.toggle('collapsed')));
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
+// авто-открытие MOB при загрузке: телефон — окно подключения, ПК — стол со свёрнутым кодом
+if (mobIsMobile()) {
+  mobStartPult();
+} else {
+  mobStartHost();
+  const _hb = document.getElementById('mobHostBar');
+  if (_hb) _hb.classList.add('collapsed');
+}
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.4</div>
+<div class="ver-badge">v0.6</div>
 </body>
 </html>
