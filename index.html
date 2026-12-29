@@ -419,8 +419,8 @@
     box-shadow: 0 0 22px rgba(74,108,247,0.4), inset 0 -4px 6px rgba(0,0,0,0.18);
     will-change: transform; flex-shrink: 0;
   }
-  .pip { border-radius: 50%; background: transparent; box-shadow: inset 0 1px 2px rgba(0,0,0,0.25); }
-  .pip.on { background: #15151f; }
+  .pip { border-radius: 50%; background: transparent; box-shadow: none; }
+  .pip.on { background: #15151f; box-shadow: inset 0 1px 2px rgba(0,0,0,0.25); }
 
   .log {
     flex: 1 1 auto;
@@ -736,36 +736,88 @@
   .mob-pult.hidden { display: none; }
   .mob-pult-head {
     position: sticky; top: 0; z-index: 5;
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 8px; padding: 7px 9px;
     background: #16162a; border-bottom: 1px solid #2a2a4a;
   }
-  .mob-pult-title { font-weight: 800; font-size: 18px; }
+  .mob-pult-title { font-weight: 800; font-size: 15px; }
+  .mob-pult .mob-status { font-size: 12px; }
+  .mob-pult-head button { font-size: 12px; padding: 5px 8px; }
   .mob-pult-head .mob-status { margin-left: auto; }
-  .mob-pult-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 30px; }
-  .mob-pult .card { background: #16162a; border-color: #2a2a4a; padding: 10px 12px 12px; }
-  .mob-pult .card-title { font-size: 16px; padding-bottom: 8px; margin-bottom: 10px; }
+  .mob-pult-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; padding: 8px 9px 14px; }
+  .mob-pult .card { position: relative; background: #16162a; border-color: #2a2a4a; padding: 8px 9px 9px; }
+  .mob-pult .card-title { font-size: 13.5px; padding-bottom: 5px; margin-bottom: 7px; }
   .mob-pult .card.collapsed .card-title { margin-bottom: 0; padding-bottom: 0; border-bottom-color: transparent; }
-  .mob-big-timer { font-size: clamp(44px, 13vw, 72px); }
-  .mob-dice { width: 96px; height: auto; min-height: 110px; align-self: stretch; border-radius: 20px; padding: 12px; cursor: pointer; }
-  .mob-dice-area { display: flex; align-items: stretch; gap: 12px; margin-bottom: 12px; }
-  .mob-turn-btns { display: flex; flex-direction: column; gap: 7px; flex: 1; }
-  .mob-turn-btns button { width: 100%; margin: 0; }
+  .mob-big-timer { font-size: clamp(26px, 8vw, 32px); }
+  .mob-pult .timer-display { padding: 2px 0; }
+  .mob-dice {
+    width: 104px; height: 104px; min-width: 104px; min-height: 104px;
+    flex: 0 0 104px; align-self: center;
+    border-radius: 18px; padding: 10px;
+    cursor: pointer; box-sizing: border-box;
+  }
+  .mob-dice-area { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .mob-roll-btn {
+    width: 104px; height: 104px; min-width: 104px; min-height: 104px;
+    flex: 0 0 104px; margin: 0; padding: 4px;
+    font-size: 12.5px; line-height: 1.2;
+    white-space: normal; text-align: center;
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box;
+  }
+  #mobStartBtn { padding: 6px 12px; font-size: 14px; line-height: 1.2; }
+  .mob-turn-btns {
+    display: flex; flex-direction: column; gap: 4px;
+    flex: 1 1 auto; min-width: 0; height: 104px;
+    overflow: hidden;
+  }
+  .mob-turn-btns button {
+    width: 100%; max-width: 100%; margin: 0;
+    font-size: 11.5px; line-height: 1.15;
+    padding: 2px 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-align: center; box-sizing: border-box;
+    flex: 1 1 0; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
   .mob-dice.dice-ok-mode { border-color: #46c46a; box-shadow: 0 0 0 3px rgba(70,196,106,0.45), inset 0 -4px 6px rgba(0,0,0,0.18); }
-  .mob-pult button { font-size: 18px; padding: 12px 14px; border-radius: 10px; }
-  .mob-pult .secondary { font-size: 15px; padding: 8px 12px; }
-  .mob-pult .player { font-size: 16px; padding: 10px; }
-  .mob-pult .player .dot { width: 28px; height: 28px; }
-  .mob-ok-text { font-size: 17px; line-height: 1.45; margin-bottom: 12px; max-height: 36vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  .mob-hint { font-size: 12px; color: #8a8ab8; margin: 0 0 8px; text-align: center; }
-  .mob-setup-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .mob-setup-row input { flex: 1; min-width: 0; }
+  .mob-pult button { font-size: 15px; padding: 9px 12px; border-radius: 9px; }
+  .mob-pult .secondary { font-size: 13px; padding: 7px 10px; }
+  #mobPlayers { display: grid; grid-template-columns: 1fr; gap: 5px; }
+  #mobPlayers.two-cols { grid-template-columns: 1fr 1fr; }
+  .mob-pult .player { font-size: 13px; padding: 3px 7px; min-width: 0; }
+  .mob-pult .player .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+  .mob-pult .player .dot { width: 20px; height: 20px; }
+  .mob-pult .player .cell-chip {
+    position: relative; width: 38px; height: 38px; flex: 0 0 38px;
+    border-radius: 8px; border: 1px solid #3a3a5e; background: rgba(74,108,247,0.10);
+    display: flex; align-items: center; justify-content: center;
+    padding: 0; box-sizing: border-box; line-height: 1;
+  }
+  .mob-pult .player .cell-chip .chip-icon { font-size: 20px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+  .mob-pult .player .cell-chip .chip-num {
+    position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%);
+    padding: 1px 6px; border-radius: 999px;
+    background: #16162a; border: 1px solid #4a6cf7;
+    box-shadow: 0 0 8px rgba(74,108,247,0.6), 0 0 0 2px rgba(13,13,26,0.9);
+    color: #fff; font-weight: 900; font-size: 10.5px; line-height: 1.1; text-align: center; letter-spacing: 0.3px;
+    text-shadow: 0 0 4px rgba(255,255,255,0.95), 0 0 10px rgba(160,190,255,0.85);
+    pointer-events: none;
+  }
+  .mob-pult .t-group { margin: 6px 0 0; padding: 5px 10px; }
+  .mob-pult .t-group .t-line { font-size: 12px; margin: 0 0 2px; }
+  .mob-pult .t-group .t-timer { font-size: 14px; }
+  .mob-ok-text { font-size: 14px; line-height: 1.38; margin-bottom: 8px; max-height: 30vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .mob-hint { font-size: 11px; color: #8a8ab8; margin: 0 0 6px; text-align: center; }
+  .mob-setup-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+  .mob-setup-row input { flex: 1; min-width: 0; font-size: 16px; padding: 5px 8px; }
   .mob-gpick { display: flex; gap: 4px; }
-  .mob-gpick button { padding: 6px 12px; font-size: 14px; border-radius: 8px; }
+  .mob-gpick button { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
   .mob-gpick .on { background: #4a6cf7; color: #fff; border-color: #4a6cf7; }
+  .mob-gpick .g-f.on { background: #d63384; border-color: #d63384; }
   .mob-flash { animation: mobFlash 0.6s ease 2; }
   @keyframes mobFlash { 0%,100% { box-shadow: none; } 50% { box-shadow: 0 0 0 3px rgba(255,210,74,0.6); } }
-  .mob-colorpick { display: flex; gap: 6px; margin: 0 0 6px 30px; flex-wrap: wrap; }
-  .mob-colorpick button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #3a3a5e; padding: 0; cursor: pointer; background: none; }
+  .mob-colorpick { display: flex; gap: 6px; margin: 0 0 4px 28px; flex-wrap: wrap; }
+  .mob-colorpick button { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #3a3a5e; padding: 0; cursor: pointer; }
   .mob-colorpick button.on { border-color: #ffd24a; box-shadow: 0 0 0 2px rgba(255,210,74,0.35); }
   #pauseBanner {
     display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -778,30 +830,8 @@
   body.mob-role-pult #pauseBanner { display: none; }
   body.mob-role-pult .ver-badge { display: none; }
   @media (max-width: 480px) {
-    .mob-pult-head { padding: 7px 9px; gap: 8px; }
-    .mob-pult-title { font-size: 15px; }
-    .mob-pult-head .mob-status { font-size: 12px; }
-    .mob-pult-head button { font-size: 12px; padding: 5px 8px; }
-    .mob-pult-body { padding: 8px 9px 14px; gap: 7px; }
-    .mob-pult .card { padding: 8px 9px 9px; }
-    .mob-pult .card-title { font-size: 13.5px; padding-bottom: 5px; margin-bottom: 7px; }
-    .mob-big-timer { font-size: clamp(30px, 9.5vw, 38px); }
-    .mob-dice { width: 74px; height: auto; min-height: 88px; border-radius: 16px; padding: 9px; }
-    .mob-dice-area { gap: 9px; margin-bottom: 8px; }
-    .mob-turn-btns { gap: 6px; }
-    .mob-pult button { font-size: 15px; padding: 9px 12px; border-radius: 9px; }
-    .mob-pult .secondary { font-size: 13px; padding: 7px 10px; }
-    .mob-pult .player { font-size: 13.5px; padding: 7px 8px; }
-    .mob-pult .player .dot { width: 22px; height: 22px; }
-    .mob-ok-text { font-size: 14px; line-height: 1.38; margin-bottom: 8px; max-height: 30vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-    .mob-setup-row { margin-bottom: 5px; gap: 6px; }
-    .mob-setup-row input { font-size: 16px; padding: 5px 8px; }
-    .mob-gpick button { padding: 5px 10px; font-size: 13px; }
-    .mob-colorpick { margin: 0 0 4px 28px; }
-    .mob-colorpick button { width: 18px; height: 18px; }
-    .mob-hint { font-size: 11px; margin: 0 0 6px; }
-    .t-group .t-line { font-size: 12px; }
-    .t-group .t-timer { font-size: 15px; }
+    .mob-pult .t-group .t-line { font-size: 12px; }
+    .mob-pult .t-group .t-timer { font-size: 14px; }
   }
 </style>
 </head>
@@ -1080,19 +1110,18 @@
           <div class="field mob-count-field">
             <label>Количество игроков</label>
             <select id="mobPlayerCount">
-              <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option>
             </select>
           </div>
           <div id="mobSetupRows"></div>
           <button id="mobStartBtn">▶ Начать игру</button>
         </div>
         <div id="mobTurnBlock" style="display:none;">
-          <div class="mob-hint" id="mobTurnHint" style="display:none;">Настройка (пол и цвет) — до старта партии</div>
           <div class="dice-area mob-dice-area">
             <div class="dice mob-dice" id="mobDice"></div>
+            <button id="mobRollBtn" class="mob-roll-btn">🎲<br>Бросить<br>кубик</button>
             <div class="mob-turn-btns">
-              <button id="mobRollBtn">🎲 Бросить кубик</button>
-              <button id="mobPauseBtn" class="secondary">⏸ Пауза</button>
+              <button id="mobPauseBtn" class="secondary">⏸<br>Пауза</button>
               <button id="mobRestartBtn" class="secondary">🔄 Новая партия</button>
             </div>
           </div>
@@ -1105,6 +1134,10 @@
         <div id="mobOkText" class="mob-ok-text">—</div>
         <button id="mobOkBtn" disabled>ОК</button>
       </div>
+    </div>
+    <div class="card collapsed" id="mobLogCard">
+      <div class="card-title">📜 Журнал <span class="arrow">▼</span></div>
+      <div class="card-body"><div id="mobLog"></div></div>
     </div>
   </div>
 </div>
@@ -4158,19 +4191,23 @@ function renderMobState(d) {
   const tHtml = (d.timers || []).map(x => `<div class="t-group t-${x.cls}"><div class="t-line">${x.line}</div><div class="t-timer">${x.left}</div></div>`).join('');
   if (tg.innerHTML !== tHtml) tg.innerHTML = tHtml;
   const badges = (p) => (p.skip > 0 ? ' · ⏭' + p.skip : '') + (p.shield > 0 ? ' · 💊' + p.shield : '') + (p.onBench ? ' · 🚬' : '') + (p.task ? ' · 💪' : '');
+  const stat = (p) => (p.skip > 0 ? '<span class="badge">⏭' + p.skip + '</span>' : '') + (p.shield > 0 ? '<span class="badge">💊' + p.shield + '</span>' : '') + (p.onBench ? '<span class="badge">🚬</span>' : '') + (p.task ? '<span class="badge">💪</span>' : '');
+  const chip = (p) => {
+    const node = (typeof NODES_FINAL !== 'undefined' && NODES_FINAL[p.pos]) || {};
+    return `<span class="cell-chip"><span class="chip-icon">${cellIcon(node)}</span><span class="chip-num">${p.pos + 1}</span></span>`;
+  };
   const pHtml = (d.players || []).map((p, i) =>
-    `<div class="player${i === d.current && !d.gameOver ? ' active' : ''}"><span class="dot" style="background:${p.color}"></span><span class="name">${p.name} · ${p.female ? 'Ж' : 'М'}</span><span class="pos">кл. ${p.pos + 1}${badges(p)}</span></div>`
+    `<div class="player${i === d.current && !d.gameOver ? ' active' : ''}"><span class="dot" style="background:${p.color}"></span><span class="name">${p.name} · ${p.female ? 'Ж' : 'М'}</span>${stat(p)}${chip(p)}</div>`
   ).join('');
   const pl = document.getElementById('mobPlayers');
+  pl.classList.toggle('two-cols', (d.players || []).length === 2 || (d.players || []).length > 3);
   if (pl.innerHTML !== pHtml) pl.innerHTML = pHtml;
   document.getElementById('mobSetupBlock').style.display = d.gameStarted ? 'none' : '';
   document.getElementById('mobTurnBlock').style.display = '';
-  const th = document.getElementById('mobTurnHint');
-  if (th) th.style.display = d.gameStarted ? '' : 'none';
   const cur = (d.players || [])[d.current];
   document.getElementById('mobRollBtn').disabled = !d.gameStarted || d.gameOver || d.busy || (cur && cur.skip > 0) || d.paused;
   const mpb = document.getElementById('mobPauseBtn');
-  if (mpb) mpb.textContent = d.paused ? '▶ Продолжить' : '⏸ Пауза';
+  if (mpb) mpb.textContent = d.paused ? '▶<br>Продолжить' : '⏸<br>Пауза';
   if (d.setup) renderMobSetup(d.setup);
   const okCard = document.getElementById('mobOkCard');
   const okBtn = document.getElementById('mobOkBtn');
@@ -4209,12 +4246,12 @@ function renderMobSetup(s) {
       <span class="dot mob-dot" style="background:${col};width:22px;height:22px;"></span>
       <input type="text" maxlength="12" value="${escapeHtml(p.name || '')}" data-role="name">
       <span class="mob-gpick">
-        <button type="button" data-g="m" class="${!p.female ? 'on' : ''}">М</button>
-        <button type="button" data-g="f" class="${p.female ? 'on' : ''}">Ж</button>
+        <button type="button" data-g="m" class="g-m ${!p.female ? 'on' : ''}">М</button>
+        <button type="button" data-g="f" class="g-f ${p.female ? 'on' : ''}">Ж</button>
       </span>
     </div>
     <div class="mob-colorpick" data-for="${i}">
-      ${PLAYER_PIECES.map(c => `<button type="button" data-c="${c.color}" class="${col === c.color ? 'on' : ''}" title="${c.name}"></button>`).join('')}
+      ${PLAYER_PIECES.map(c => `<button type="button" data-c="${c.color}" class="${col === c.color ? 'on' : ''}" title="${c.name}" style="background:${c.color}"></button>`).join('')}
     </div>`;
     }).join('');
     return;
@@ -4340,6 +4377,6 @@ document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListene
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.2.6-mob · 29.12 · test</div>
+<div class="ver-badge">v0.2.7-mob · 29.12 · test</div>
 </body>
 </html>
