@@ -710,18 +710,22 @@
   .mob-host-bar {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
     z-index: 95; display: flex; flex-direction: column; align-items: center; gap: 8px;
-    background: rgba(20,20,38,0.94); border: 1px solid #3a3a5e; border-radius: 16px;
-    padding: 16px 26px; font-size: 14px; box-shadow: 0 8px 34px rgba(0,0,0,0.6);
+    background: rgba(13,13,26,0.82); border: 2px solid #4a6cf7; border-radius: 16px;
+    padding: 16px 26px; font-size: 14px; color: #e8e8ff;
+    box-shadow: 0 0 40px rgba(74,108,247,0.35);
     text-align: center; min-width: 260px;
   }
+  .mob-bar-state { display: flex; align-items: center; gap: 7px; justify-content: center; font-size: 14px; }
+  .mob-bar-lbl { font-weight: 700; color: #e8e8ff; }
   .mob-host-bar.hidden { display: none; }
   .mob-bar-fold { background: transparent; border: none; color: #ffd24a; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; transition: transform 0.2s; width: auto; }
   .mob-bar-fold:hover { background: transparent; }
   .mob-host-bar .mob-bar-fold { position: absolute; top: 8px; right: 14px; }
   .mob-host-bar.collapsed {
-    top: 8px; left: 288px; transform: none; flex-direction: row; align-items: center; gap: 4px;
-    padding: 2px 8px; border-radius: 10px; font-size: 12px; min-width: 0; text-align: left;
-    background: rgba(20,20,38,0.88); box-shadow: 0 2px 10px rgba(0,0,0,0.45); line-height: 1.1;
+    top: auto; bottom: 10px; left: 72px; transform: none; flex-direction: row; align-items: center; gap: 5px;
+    padding: 2px 9px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; font-size: 11px; letter-spacing: 0.4px;
+    min-width: 0; text-align: left; color: rgba(255,255,255,0.55);
+    background: rgba(13,13,26,0.65); box-shadow: none; line-height: 1.1;
   }
   .mob-host-bar.collapsed .mob-emo { display: none; }
   .mob-host-bar.collapsed .mob-bar-fold { position: static; transform: rotate(-90deg); }
@@ -729,8 +733,11 @@
   .mob-bar-dot.dot-on { background: #46c46a; box-shadow: 0 0 6px rgba(70,196,106,0.55); }
   .mob-bar-dot.dot-off { background: #ff6b6b; }
   .mob-host-bar.collapsed .mob-bar-full { display: none; }
-  .mob-host-bar b { color: #ffd24a; font-size: 20px; letter-spacing: 4px; }
-  .mob-host-bar.collapsed b { font-size: 14px; letter-spacing: 2px; }
+  .mob-host-bar b { color: #7d9bff; font-size: 26px; letter-spacing: 4px; }
+  .mob-host-bar.collapsed b { font-size: 12px; letter-spacing: 2px; color: rgba(255,255,255,0.55); }
+  .mob-host-bar .mob-bar-dot { display: none; }
+  .mob-host-bar.collapsed .mob-bar-dot { display: inline-block; }
+  .mob-bar-state .mob-bar-dot { display: inline-block; }
   .mob-status { font-size: 14px; color: #8a8ab8; }
   .mob-status.on { color: #46c46a; }
   .mob-note { font-size: 14px; color: #a8a8c8; margin: 4px 0 12px; text-align: center; line-height: 1.4; }
@@ -1098,11 +1105,12 @@
 </div>
 
 <div class="mob-host-bar hidden" id="mobHostBar">
-  <span><span class="mob-emo">📱</span> <span class="mob-bar-full">код пульта:</span> <b id="mobCodeText">····</b></span>
+  <span><span class="mob-emo">📱</span> <span class="mob-bar-full mob-bar-lbl">Код:</span> <b id="mobCodeText">····</b></span>
   <span id="mobBarDot" class="mob-bar-dot dot-off"></span>
   <button id="mobBarToPult" class="secondary">📱 Это пульт</button>
+  <span class="mob-bar-full mob-bar-state">Состояние подключения: <span id="mobBarDot2" class="mob-bar-dot dot-off"></span></span>
   <span id="mobStatusText" class="mob-status mob-bar-full">Ожидание пульта…</span>
-  <button id="mobOffBtn" class="secondary mob-bar-full">✕ Выключить</button>
+  <button id="mobOffBtn" class="secondary mob-bar-full">Выключить</button>
   <button id="mobBarFold" class="mob-bar-fold" title="Свернуть/развернуть">▾</button>
 </div>
 
@@ -3843,8 +3851,7 @@ function mobPultLost() {
 function mobStatusText(txt, ok) {
   const el = document.getElementById(mobRole === 'host' ? 'mobStatusText' : 'mobPultStatus');
   if (el) { el.textContent = txt; el.classList.toggle('on', !!ok); }
-  const dot = document.getElementById('mobBarDot');
-  if (dot) { dot.classList.toggle('dot-on', !!ok); dot.classList.toggle('dot-off', !ok); }
+  document.querySelectorAll('#mobBarDot, #mobBarDot2').forEach(d => { d.classList.toggle('dot-on', !!ok); d.classList.toggle('dot-off', !ok); });
 }
 function mobSwitchSet(on) { mobSwitchEl.classList.toggle('on', on); }
 function mobIsMobile() {
@@ -4501,6 +4508,6 @@ document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && 
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.9</div>
+<div class="ver-badge">v0.10</div>
 </body>
 </html>
