@@ -712,7 +712,7 @@
   .mob-bar-fold { background: transparent; border: none; color: #ffd24a; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; transition: transform 0.2s; }
   .mob-host-bar .mob-bar-fold { position: absolute; top: 6px; right: 8px; }
   .mob-host-bar.collapsed {
-    top: 8px; left: 126px; transform: none; flex-direction: row; align-items: center; gap: 4px;
+    top: 8px; left: 238px; transform: none; flex-direction: row; align-items: center; gap: 4px;
     padding: 2px 8px; border-radius: 10px; font-size: 12px; min-width: 0; text-align: left;
     background: rgba(20,20,38,0.88); box-shadow: 0 2px 10px rgba(0,0,0,0.45); line-height: 1.1;
   }
@@ -746,8 +746,11 @@
   .mob-pult .card-title { font-size: 16px; padding-bottom: 8px; margin-bottom: 10px; }
   .mob-pult .card.collapsed .card-title { margin-bottom: 0; padding-bottom: 0; border-bottom-color: transparent; }
   .mob-big-timer { font-size: clamp(44px, 13vw, 72px); }
-  .mob-dice { width: 96px; height: 96px; border-radius: 20px; padding: 12px; }
-  .mob-dice-area { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .mob-dice { width: 96px; height: auto; min-height: 110px; align-self: stretch; border-radius: 20px; padding: 12px; cursor: pointer; }
+  .mob-dice-area { display: flex; align-items: stretch; gap: 12px; margin-bottom: 12px; }
+  .mob-turn-btns { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+  .mob-turn-btns button { width: 100%; margin: 0; }
+  .mob-dice.dice-ok-mode { border-color: #46c46a; box-shadow: 0 0 0 3px rgba(70,196,106,0.45), inset 0 -4px 6px rgba(0,0,0,0.18); }
   .mob-pult button { font-size: 18px; padding: 12px 14px; border-radius: 10px; }
   .mob-pult .secondary { font-size: 15px; padding: 8px 12px; }
   .mob-pult .player { font-size: 16px; padding: 10px; }
@@ -783,8 +786,9 @@
     .mob-pult .card { padding: 8px 9px 9px; }
     .mob-pult .card-title { font-size: 13.5px; padding-bottom: 5px; margin-bottom: 7px; }
     .mob-big-timer { font-size: clamp(30px, 9.5vw, 38px); }
-    .mob-dice { width: 70px; height: 70px; border-radius: 16px; padding: 9px; }
-    .mob-dice-area { gap: 10px; margin-bottom: 8px; }
+    .mob-dice { width: 74px; height: auto; min-height: 88px; border-radius: 16px; padding: 9px; }
+    .mob-dice-area { gap: 9px; margin-bottom: 8px; }
+    .mob-turn-btns { gap: 6px; }
     .mob-pult button { font-size: 15px; padding: 9px 12px; border-radius: 9px; }
     .mob-pult .secondary { font-size: 13px; padding: 7px 10px; }
     .mob-pult .player { font-size: 13.5px; padding: 7px 8px; }
@@ -1083,12 +1087,15 @@
           <button id="mobStartBtn">▶ Начать игру</button>
         </div>
         <div id="mobTurnBlock" style="display:none;">
+          <div class="mob-hint" id="mobTurnHint" style="display:none;">Настройка (пол и цвет) — до старта партии</div>
           <div class="dice-area mob-dice-area">
             <div class="dice mob-dice" id="mobDice"></div>
-            <div style="flex:1;"><button id="mobRollBtn">🎲 Бросить кубик</button></div>
+            <div class="mob-turn-btns">
+              <button id="mobRollBtn">🎲 Бросить кубик</button>
+              <button id="mobPauseBtn" class="secondary">⏸ Пауза</button>
+              <button id="mobRestartBtn" class="secondary">🔄 Новая партия</button>
+            </div>
           </div>
-          <button id="mobPauseBtn" class="secondary">⏸ Пауза</button>
-          <button id="mobRestartBtn" class="secondary">🔄 Новая партия</button>
         </div>
       </div>
     </div>
@@ -1479,6 +1486,7 @@ let timerStart = null;
 let timerInterval = null;
 let paused = false;
 let pausedElapsed = 0;
+let pausedTimerWas = false;
 let editorMode = false;
 let devMode = false;
 let draggingNode = -1;
@@ -1554,16 +1562,19 @@ function setPaused(v) {
   const banner = document.getElementById('pauseBanner');
   const pbtn = document.getElementById('pauseBtn');
   if (paused) {
+    pausedTimerWas = timerStart !== null;
     if (timerStart !== null) { pausedElapsed = Date.now() - timerStart; stopTimer(); }
     else pausedElapsed = 0;
+    timerStart = null;
     if (banner) banner.classList.add('show');
     if (pbtn) pbtn.textContent = '▶ Продолжить';
     log('⏸ Пауза — таймер партии остановлен', 'info', true);
   } else {
-    if (gameStarted && timerStart !== null) {
+    if (gameStarted && pausedTimerWas) {
       timerStart = Date.now() - pausedElapsed;
       if (!timerInterval) { timerInterval = setInterval(updateTimerDisplay, 250); }
     }
+    pausedTimerWas = false;
     if (banner) banner.classList.remove('show');
     if (pbtn) pbtn.textContent = '⏸ Пауза';
     log('▶ Игра продолжается', 'info', true);
@@ -3633,7 +3644,7 @@ function startGame() {
 
 function restart() {
   gameStarted = false; players = []; current = 0; gameOver = false; busy = false; animState = null;
-  paused = false; pausedElapsed = 0;
+  paused = false; pausedElapsed = 0; pausedTimerWas = false;
   const _pb = document.getElementById('pauseBanner'); if (_pb) _pb.classList.remove('show');
   const _pbtn = document.getElementById('pauseBtn'); if (_pbtn) _pbtn.textContent = '⏸ Пауза';
   timerStart = null; stopTimer(); updateTimerDisplay();
@@ -4063,7 +4074,7 @@ function mobSendState() {
     t: 'state',
     gameStarted, gameOver, busy, paused,
     current,
-    timerMs: timerStart === null ? null : Date.now() - timerStart,
+    timerMs: paused ? pausedElapsed : (timerStart === null ? null : Date.now() - timerStart),
     players: players.map(p => ({
       name: p.name, color: p.color, female: p.female, pos: p.pos,
       skip: p.skip, shield: p.shield, onBench: p.onBench,
@@ -4142,7 +4153,7 @@ function mobOnPultConnected() {
   mobSendPult({ t: 'hello' });
 }
 function renderMobState(d) {
-  document.getElementById('mobTimerDisplay').textContent = d.timerMs === null ? '00:00' : formatTime(d.timerMs);
+  document.getElementById('mobTimerDisplay').textContent = d.paused ? ('⏸ ' + formatTime(d.timerMs || 0)) : (d.timerMs === null ? '00:00' : formatTime(d.timerMs));
   const tg = document.getElementById('mobTimerGroups');
   const tHtml = (d.timers || []).map(x => `<div class="t-group t-${x.cls}"><div class="t-line">${x.line}</div><div class="t-timer">${x.left}</div></div>`).join('');
   if (tg.innerHTML !== tHtml) tg.innerHTML = tHtml;
@@ -4154,6 +4165,8 @@ function renderMobState(d) {
   if (pl.innerHTML !== pHtml) pl.innerHTML = pHtml;
   document.getElementById('mobSetupBlock').style.display = d.gameStarted ? 'none' : '';
   document.getElementById('mobTurnBlock').style.display = d.gameStarted ? '' : 'none';
+  const th = document.getElementById('mobTurnHint');
+  if (th) th.style.display = d.gameStarted ? '' : 'none';
   const cur = (d.players || [])[d.current];
   document.getElementById('mobRollBtn').disabled = !d.gameStarted || d.gameOver || d.busy || (cur && cur.skip > 0) || d.paused;
   const mpb = document.getElementById('mobPauseBtn');
@@ -4163,6 +4176,9 @@ function renderMobState(d) {
   const okCard = document.getElementById('mobOkCard');
   const okBtn = document.getElementById('mobOkBtn');
   const okText = document.getElementById('mobOkText');
+  window.__mobModalNow = !!d.modal;
+  const diceEl = document.getElementById('mobDice');
+  if (diceEl) diceEl.classList.toggle('dice-ok-mode', !!d.modal);
   if (d.modal) {
     if (okText.innerHTML !== d.modal.html) okText.innerHTML = d.modal.html;
     okBtn.textContent = d.modal.okText || 'ОК';
@@ -4270,6 +4286,11 @@ document.getElementById('mobPultCancel').addEventListener('click', () => { docum
 document.getElementById('mobOffBtn').addEventListener('click', mobOff);
 document.getElementById('mobPultLeave').addEventListener('click', mobOff);
 document.getElementById('mobRollBtn').addEventListener('click', () => mobSendPult({ t: 'roll' }));
+document.getElementById('mobDice').addEventListener('click', () => {
+  if (window.__mobModalNow) { mobSendPult({ t: 'ok' }); return; }
+  const rb = document.getElementById('mobRollBtn');
+  if (rb && !rb.disabled) mobSendPult({ t: 'roll' });
+});
 document.getElementById('mobOkBtn').addEventListener('click', () => mobSendPult({ t: 'ok' }));
 document.getElementById('mobStartBtn').addEventListener('click', () => mobSendPult({ t: 'start' }));
 document.getElementById('mobRestartBtn').addEventListener('click', () => mobSendPult({ t: 'restart' }));
@@ -4285,6 +4306,15 @@ document.getElementById('mobSetupRows').addEventListener('pointerdown', (e) => {
     t.click();
   }
 });
+document.getElementById('mobSetupRows').addEventListener('touchend', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.c || t.dataset.g) {
+    if (t === window.__mobLastBtn && Date.now() - window.__mobLastTap < 700) return;
+    window.__mobLastBtn = t; window.__mobLastTap = Date.now();
+    t.click();
+  }
+}, { passive: true });
 document.getElementById('mobSetupRows').addEventListener('click', (e) => {
   const cb = e.target.closest('button[data-c]');
   if (cb) {
@@ -4311,6 +4341,6 @@ document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListene
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.2.3-mob · 29.12 · test</div>
+<div class="ver-badge">v0.2.4-mob · 29.12 · test</div>
 </body>
 </html>
