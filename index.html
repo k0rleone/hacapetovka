@@ -3871,6 +3871,7 @@ let mobSyncTimer = null;
 
 let mobWasConnected = false;
 let mobConnProgress = null;
+let mobFb = false;
 function mobConnSetProgress(p, txt) {
   const bar = document.getElementById('mobConnBar');
   const pc = document.getElementById('mobConnPct');
@@ -3925,6 +3926,7 @@ function mobOff() {
   mobOn = false; mobRole = null; mobWasConnected = false;
   if (mobConnProgress) { clearInterval(mobConnProgress); mobConnProgress = null; }
   mobConnSetProgress(0, '');
+  mobFb = false;
   mobSwitchSet(false);
   document.body.classList.remove('mob-host', 'mob-pult', 'mob-role-pult');
   mobCloseRooms();
@@ -3965,6 +3967,7 @@ function mobConnectHost(code) {
   mobStatusText('Поднимаем комнату…', false);
   try {
     mobSupaLast = {};
+    mobFb = false;
     mobReadSignUrl();
     mobAttachHttpsHost();
     mobAttachHostRoom('nostr', TRYSTERO);
@@ -4035,17 +4038,33 @@ function mobConnectHost(code) {
   function mobGatherIce(pc, ices) {
     let done = false;
     pc.onicecandidate = (e) => { if (e.candidate) ices.push(e.candidate); else done = true; };
-    return new Promise((res) => { const t0 = Date.now(); const w = () => { if (done || Date.now() - t0 > 2500) res(); else setTimeout(w, 120); }; w(); });
+    return new Promise((res) => { const t0 = Date.now(); const w = () => { if (done || Date.now() - t0 > 3000) res(); else setTimeout(w, 120); }; w(); });
   }
   function mobAttachHttpsHost() {
     if (!mobHttpsBase()) return;
     const code = mobCode;
-    let pc = null, dc = null;
+    let pc = null, dc = null, fbTimer = null;
+    const startFb = () => {
+      if (mobConnected) return;
+      mobFb = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https'; mobConnected = true;
+      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+      if (!mobRooms.https) mobRooms.https = { room: null, send: (d) => {
+        if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (e) {} }
+        else if (mobFb) { try { mobKvPost('state', d); } catch (e) {} }
+      }, recv: null };
+      mobStatusText('Пульт подключён 🟢 (резервный канал)', true);
+      netLog('📱 Пульт подключён (резервный канал)');
+      mobSendState();
+      clearInterval(mobSyncTimer);
+      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 1000);
+    };
     const closePeer = () => {
+      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
       if (pc) { try { pc.close(); } catch (e) {} }
       pc = null; dc = null;
     };
     const drop = () => {
+      if (mobFb) return;
       if (!mobConnected) return;
       mobConnected = false; mobPeerPid = null;
       mobStatusText('Ожидание пульта…', false);
@@ -4053,13 +4072,18 @@ function mobConnectHost(code) {
       closePeer();
     };
     const buildPeer = async () => {
+      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
       const ices = [];
       const npc = new RTCPeerConnection(MOB_RTC_CFG);
       const ndc = npc.createDataChannel('msg');
       pc = npc; dc = ndc;
-      mobRooms.https = { room: npc, send: (d) => { try { ndc.send(JSON.stringify(d)); } catch (e) {} }, recv: null };
+      mobRooms.https = { room: npc, send: (d) => {
+        if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (e) {} }
+        else if (mobFb) { try { mobKvPost('state', d); } catch (e) {} }
+      }, recv: null };
       ndc.onopen = () => {
         if (mobConnected) return;
+        if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
         mobPeerPid = 'https'; mobPeerStrategy = 'https'; mobConnected = true;
         mobStatusText('Пульт подключён 🟢');
         netLog('📱 Пульт подключён');
@@ -4078,6 +4102,7 @@ function mobConnectHost(code) {
         await npc.setLocalDescription(await npc.createOffer());
         await mobGatherIce(npc, ices);
         await mobKvPost('offer', { t: 'offer', room: code, sdp: npc.localDescription.sdp, ice: ices });
+        fbTimer = setTimeout(() => { if (!mobConnected && mobHttpsBase()) startFb(); }, 9000);
       } catch (e) {}
     };
     let answerSince = 0, pingSince = 0;
@@ -4100,6 +4125,7 @@ function mobConnectHost(code) {
           pingSince = Math.max(pingSince, gp.last);
           for (const m of gp.msgs) {
             if (m && m.t === 'reconnect' && m.room === code) {
+              mobFb = false;
               if (mobConnected) { mobConnected = false; mobPeerPid = null; clearInterval(mobSyncTimer); mobStatusText('Пульт переподключается…', false); }
               closePeer();
               buildPeer();
@@ -4107,8 +4133,19 @@ function mobConnectHost(code) {
           }
         }
       } catch (e) {}
+      try {
+        const gc = await mobKvPoll('cmd', 0);
+        if (gc) {
+          for (const m of gc.msgs) {
+            if (m && m.t && !(m.ts && Date.now() - m.ts > 20000)) {
+              if (!mobConnected && mobHttpsBase()) startFb();
+              mobOnPultData(m);
+            }
+          }
+        }
+      } catch (e) {}
       if (mobConnected && dc && dc.readyState !== 'open') drop();
-      if (!mobConnected && !pc) buildPeer();
+      if (!mobConnected && !pc && !mobFb) buildPeer();
       setTimeout(poll, 500);
     };
     poll();
@@ -4117,47 +4154,74 @@ function mobConnectHost(code) {
     if (!mobHttpsBase()) return;
     const code = mobCode;
     let since = 0;
-    let pc = null, dc = null;
-    const poll = async () => {
+    let pc = null, dc = null, fbTimer = null;
+    const startFb = () => {
       if (mobConnected) return;
+      mobFb = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https'; mobConnected = true;
+      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+      if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
+      if (!mobRooms.https) mobRooms.https = { room: null, send: (d) => {
+        if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
+        else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (x) {} }
+      }, recv: null };
+      mobOnPultConnected();
+    };
+    const poll = async () => {
       try {
-        const got = await mobKvPoll('offer', since);
-        if (got) {
-          since = got.last;
-          for (const m of got.msgs) {
-            if (m && m.t === 'offer' && m.room === code) {
-              if (pc) { try { pc.close(); } catch (e3) {} pc = null; }
-              pc = new RTCPeerConnection(MOB_RTC_CFG);
-              pc.ondatachannel = (e) => {
-                dc = e.channel;
-                mobRooms.https = { room: pc, send: (d) => { try { dc.send(JSON.stringify(d)); } catch (x) {} }, recv: null };
-                dc.onopen = () => {
-                  mobConnected = true; mobPeerPid = 'https'; mobPeerStrategy = 'https';
-                  if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
-                  mobOnPultConnected();
+        if (!mobConnected) {
+          const got = await mobKvPoll('offer', since);
+          if (got) {
+            since = got.last;
+            for (const m of got.msgs) {
+              if (m && m.t === 'offer' && m.room === code) {
+                if (pc) { try { pc.close(); } catch (e3) {} pc = null; }
+                if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+                fbTimer = setTimeout(() => { if (!mobConnected && mobHttpsBase()) startFb(); }, 5500);
+                pc = new RTCPeerConnection(MOB_RTC_CFG);
+                pc.ondatachannel = (e) => {
+                  dc = e.channel;
+                  mobRooms.https = { room: pc, send: (d) => {
+                    if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
+                    else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (x) {} }
+                  }, recv: null };
+                  dc.onopen = () => {
+                    if (mobConnected) return;
+                    if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+                    mobConnected = true; mobPeerPid = 'https'; mobPeerStrategy = 'https';
+                    if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
+                    mobOnPultConnected();
+                  };
+                  dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2); else if (d2.t === 'dice') mobPultDice(d2.v); };
+                  const drop2 = () => { if (mobFb) return; if (mobConnected) mobPultLost(); };
+                  dc.onclose = drop2;
+                  pc.oniceconnectionstatechange = () => {
+                    const st = pc.iceConnectionState;
+                    const ice = document.getElementById('mobConnErr');
+                    if (st === 'checking') { if (ice && !mobConnected) ice.textContent = 'Соединяемся (ICE)…'; }
+                    else if (st === 'failed') { if (ice && !mobConnected) ice.textContent = 'Не удалось пробить NAT — включаем резервный канал…'; if (!mobConnected && mobHttpsBase()) startFb(); }
+                    if (st === 'failed' || st === 'closed') drop2();
+                  };
                 };
-                dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2); else if (d2.t === 'dice') mobPultDice(d2.v); };
-                const drop2 = () => { if (mobConnected) mobPultLost(); };
-                dc.onclose = drop2;
-                pc.oniceconnectionstatechange = () => {
-                  const st = pc.iceConnectionState;
-                  const ice = document.getElementById('mobConnErr');
-                  if (st === 'checking') { if (ice && !mobConnected) ice.textContent = 'Соединяемся (ICE)…'; }
-                  else if (st === 'failed') { if (ice && !mobConnected) ice.textContent = 'Не удалось пробить NAT (ICE failed) — пробуем запасной канал…'; }
-                  if (st === 'failed' || st === 'closed') drop2();
-                };
-              };
-              await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
-              for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
-              const ices = [];
-              await pc.setLocalDescription(await pc.createAnswer());
-              await mobGatherIce(pc, ices);
-              await mobKvPost('answer', { t: 'answer', room: code, sdp: pc.localDescription.sdp, ice: ices });
+                await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+                for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
+                const ices = [];
+                await pc.setLocalDescription(await pc.createAnswer());
+                await mobKvPost('answer', { t: 'answer', room: code, sdp: pc.localDescription.sdp, ice: ices });
+              }
+            }
+          }
+        }
+        if (mobFb) {
+          const gs = await mobKvPoll('state', 0);
+          if (gs) {
+            for (const m of gs.msgs) {
+              if (m && m.t === 'state') renderMobState(m);
+              else if (m && m.t === 'dice') mobPultDice(m.v);
             }
           }
         }
       } catch (e) {}
-      if (!mobConnected) setTimeout(poll, 500);
+      setTimeout(poll, 500);
     };
     poll();
   }
@@ -4317,7 +4381,16 @@ function mobConnectPult(codeOverride) {
   if (Object.keys(mobRooms).length) mobCloseRooms();
   mobSupaLast = {};
   mobReadSignUrl();
-  if (typeof codeOverride === 'string' && mobHttpsBase()) { try { mobKvPost('ping', { t: 'reconnect', room: code }); } catch (e) {} }
+  if (typeof codeOverride === 'string' && mobHttpsBase()) {
+    if (mobFb) {
+      mobConnected = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https';
+      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (e) {} }, recv: null };
+      mobOnPultConnected();
+      mobConnSetProgress(0, '');
+      return;
+    }
+    try { mobKvPost('ping', { t: 'reconnect', room: code }); } catch (e) {}
+  }
   const seq = [];
   if (mobHttpsBase()) seq.push('https');
   seq.push('nostr', 'mqtt', 'torrent');
@@ -4367,7 +4440,7 @@ function mobOnPultConnected() {
   document.body.classList.add('mob-pult');
   document.getElementById('mobPult').classList.remove('hidden');
   mobWasConnected = true;
-  mobPultStatusText(true); mobPultLeaveUpdate();
+  mobPultStatusText(true, mobFb ? 'Подключено (резервный канал)' : null); mobPultLeaveUpdate();
   mobConnSetProgress(0, '');
   mobRenderDice(document.getElementById('mobDice'), 5);
   mobSendPult({ t: 'hello' });
@@ -4614,6 +4687,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.16</div>
+<div class="ver-badge">v0.17</div>
 </body>
 </html>
