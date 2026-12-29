@@ -709,7 +709,8 @@
     text-align: center; min-width: 260px;
   }
   .mob-host-bar.hidden { display: none; }
-  .mob-bar-fold { background: transparent; border: none; color: #ffd24a; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; transition: transform 0.2s; }
+  .mob-bar-fold { background: transparent; border: none; color: #ffd24a; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; transition: transform 0.2s; width: auto; }
+  .mob-bar-fold:hover { background: transparent; }
   .mob-host-bar .mob-bar-fold { position: absolute; top: 8px; right: 14px; }
   .mob-host-bar.collapsed {
     top: 8px; left: 288px; transform: none; flex-direction: row; align-items: center; gap: 4px;
@@ -784,7 +785,7 @@
   .mob-pult .secondary { font-size: 13px; padding: 7px 10px; }
   #mobPlayers { display: grid; grid-template-columns: 1fr; gap: 5px; }
   #mobPlayers.two-cols { grid-template-columns: 1fr 1fr; }
-  .mob-pult .player { font-size: 13px; padding: 3px 7px; min-width: 0; }
+  .mob-pult .player { font-size: 13px; padding: 3px 7px; margin: 0; min-width: 0; }
   .mob-pult .player .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
   .mob-pult .player .dot { width: 20px; height: 20px; }
   .mob-pult .player .cell-chip {
@@ -814,6 +815,7 @@
   .mob-gpick button { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
   .mob-gpick .on { background: #4a6cf7; color: #fff; border-color: #4a6cf7; }
   .mob-gpick .g-f.on { background: #d63384; border-color: #d63384; }
+  .mob-gpick button:not(.on) { background: #23233f; color: #9a9ac0; border: 1px solid #3a3a5e; }
   .mob-flash { animation: mobFlash 0.6s ease 2; }
   @keyframes mobFlash { 0%,100% { box-shadow: none; } 50% { box-shadow: 0 0 0 3px rgba(255,210,74,0.6); } }
   .mob-colorpick { display: flex; gap: 6px; margin: 0 0 4px 28px; flex-wrap: wrap; }
@@ -1073,6 +1075,7 @@
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
     <div class="mob-err" id="mobConnErr"></div>
     <button id="mobConnectBtn">Подключиться</button>
+    <button id="mobConnToHost" class="secondary">🖥 Это стол — карта на весь экран</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
   </div>
 </div>
@@ -1080,6 +1083,7 @@
 <div class="mob-host-bar hidden" id="mobHostBar">
   <button id="mobBarFold" class="mob-bar-fold" title="Свернуть/развернуть">▾</button>
   <span><span class="mob-emo">📱</span> <span class="mob-bar-full">код пульта:</span> <b id="mobCodeText">····</b></span>
+  <button id="mobBarToPult" class="secondary">📱 Это пульт</button>
   <span id="mobStatusText" class="mob-status mob-bar-full">Ожидание пульта…</span>
   <button id="mobOffBtn" class="secondary mob-bar-full">✕ Выключить</button>
 </div>
@@ -1117,7 +1121,7 @@
           <button id="mobStartBtn">▶ Начать игру</button>
         </div>
         <div id="mobTurnBlock" style="display:none;">
-          <div class="dice-area mob-dice-area">
+          <div class="dice-area mob-dice-area" id="mobDiceArea">
             <div class="dice mob-dice" id="mobDice"></div>
             <button id="mobRollBtn" class="mob-roll-btn">🎲<br>Бросить<br>кубик</button>
             <div class="mob-turn-btns">
@@ -3791,10 +3795,22 @@ function mobStatusText(txt, ok) {
   if (el) { el.textContent = txt; el.classList.toggle('on', !!ok); }
 }
 function mobSwitchSet(on) { mobSwitchEl.classList.toggle('on', on); }
+function mobIsMobile() {
+  try {
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const small = Math.min(window.innerWidth, window.innerHeight) <= 760;
+    const ua = /Mobi|iPhone|iPad|Android/i.test(navigator.userAgent || '');
+    return (touch && small) || ua;
+  } catch (e) { return false; }
+}
 mobSwitchEl.addEventListener('click', () => {
   if (mobOn) { mobOff(); return; }
   document.getElementById('mobSignInput').value = localStorage.getItem('mobSignUrl') || '';
-  document.getElementById('mobRoleModal').classList.add('show');
+  if (mobIsMobile()) {
+    mobStartPult();
+  } else {
+    mobStartHost();
+  }
 });
 function mobOff() {
   mobOn = false; mobRole = null;
@@ -3817,6 +3833,8 @@ function mobStartHost() {
   mobRole = 'host';
   mobOn = true; mobSwitchSet(true);
   document.body.classList.add('mob-host');
+  const toPult = document.getElementById('mobBarToPult');
+  if (toPult) toPult.style.display = mobIsMobile() ? '' : 'none';
   mobHostBar.classList.remove('hidden');
   document.getElementById('mobRoleModal').classList.remove('show');
   applyScreen();
@@ -4204,10 +4222,11 @@ function renderMobState(d) {
   if (pl.innerHTML !== pHtml) pl.innerHTML = pHtml;
   document.getElementById('mobSetupBlock').style.display = d.gameStarted ? 'none' : '';
   document.getElementById('mobTurnBlock').style.display = '';
+  document.getElementById('mobDiceArea').style.display = d.gameStarted ? '' : 'none';
   const cur = (d.players || [])[d.current];
   document.getElementById('mobRollBtn').disabled = !d.gameStarted || d.gameOver || d.busy || (cur && cur.skip > 0) || d.paused;
   const mpb = document.getElementById('mobPauseBtn');
-  if (mpb) mpb.textContent = d.paused ? '▶<br>Продолжить' : '⏸<br>Пауза';
+  if (mpb) mpb.innerHTML = d.paused ? '▶<br>Продолжить' : '⏸<br>Пауза';
   if (d.setup) renderMobSetup(d.setup);
   const okCard = document.getElementById('mobOkCard');
   const okBtn = document.getElementById('mobOkBtn');
@@ -4319,6 +4338,12 @@ document.getElementById('mobRolePult').addEventListener('click', mobStartPult);
 document.getElementById('mobRoleCancel').addEventListener('click', mobCancelRole);
 document.getElementById('mobConnectBtn').addEventListener('click', mobConnectPult);
 document.getElementById('mobPultCancel').addEventListener('click', () => { document.getElementById('mobConnectModal').classList.remove('show'); mobOff(); });
+document.getElementById('mobConnToHost').addEventListener('click', () => {
+  document.getElementById('mobConnectModal').classList.remove('show');
+  document.body.classList.remove('mob-role-pult');
+  mobStartHost();
+});
+document.getElementById('mobBarToPult').addEventListener('click', () => { mobOff(); mobStartPult(); });
 document.getElementById('mobOffBtn').addEventListener('click', mobOff);
 document.getElementById('mobPultLeave').addEventListener('click', mobOff);
 document.getElementById('mobRollBtn').addEventListener('click', () => mobSendPult({ t: 'roll' }));
@@ -4377,6 +4402,6 @@ document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListene
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.2.7-mob · 29.12 · test</div>
+<div class="ver-badge">v0.2</div>
 </body>
 </html>
