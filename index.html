@@ -3944,7 +3944,7 @@ function mobConnectHost(code) {
                   if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
                   mobOnPultConnected();
                 };
-                dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2.s); else if (d2.t === 'dice') mobPultDice(d2.v); };
+                dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2); else if (d2.t === 'dice') mobPultDice(d2.v); };
                 const drop2 = () => { if (mobConnected) { mobConnected = false; mobPeerPid = null; mobStatusText('Не подключено 🔴'); } };
                 dc.onclose = drop2;
                 pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'failed' || st === 'closed') drop2(); };
@@ -4340,6 +4340,6 @@ document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListene
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.2.5-mob · 29.12 · test</div>
+<div class="ver-badge">v0.2.6-mob · 29.12 · test</div>
 </body>
 </html>
