@@ -725,6 +725,9 @@
   }
   .mob-host-bar.collapsed .mob-emo { display: none; }
   .mob-host-bar.collapsed .mob-bar-fold { position: static; transform: rotate(-90deg); }
+  .mob-bar-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #ff6b6b; box-shadow: 0 0 6px rgba(255,107,107,0.5); }
+  .mob-bar-dot.dot-on { background: #46c46a; box-shadow: 0 0 6px rgba(70,196,106,0.55); }
+  .mob-bar-dot.dot-off { background: #ff6b6b; }
   .mob-host-bar.collapsed .mob-bar-full { display: none; }
   .mob-host-bar b { color: #ffd24a; font-size: 20px; letter-spacing: 4px; }
   .mob-host-bar.collapsed b { font-size: 14px; letter-spacing: 2px; }
@@ -746,10 +749,10 @@
     display: flex; align-items: center; gap: 8px; padding: 7px 9px;
     background: #16162a; border-bottom: 1px solid #2a2a4a;
   }
-  .mob-pult-title { font-weight: 800; font-size: 15px; }
-  .mob-pult .mob-status { font-size: 12px; }
-  .mob-pult-head button { font-size: 12px; padding: 5px 8px; }
-  .mob-pult-head .mob-status { margin-left: auto; }
+  .mob-pult .mob-status { font-size: 12.5px; font-weight: 600; }
+  .mob-pult-head button { font-size: 12px; padding: 5px 8px; margin-left: auto; }
+  .mob-status.off { color: #ff6b6b; }
+  .mob-status.on { color: #46c46a; }
   .mob-pult-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; padding: 8px 9px 14px; }
   .mob-pult .card { position: relative; background: #16162a; border-color: #2a2a4a; padding: 8px 9px 9px; }
   .mob-pult .card-title { font-size: 13.5px; padding-bottom: 5px; margin-bottom: 7px; }
@@ -1095,18 +1098,18 @@
 </div>
 
 <div class="mob-host-bar hidden" id="mobHostBar">
-  <button id="mobBarFold" class="mob-bar-fold" title="Свернуть/развернуть">▾</button>
   <span><span class="mob-emo">📱</span> <span class="mob-bar-full">код пульта:</span> <b id="mobCodeText">····</b></span>
+  <span id="mobBarDot" class="mob-bar-dot dot-off"></span>
   <button id="mobBarToPult" class="secondary">📱 Это пульт</button>
   <span id="mobStatusText" class="mob-status mob-bar-full">Ожидание пульта…</span>
   <button id="mobOffBtn" class="secondary mob-bar-full">✕ Выключить</button>
+  <button id="mobBarFold" class="mob-bar-fold" title="Свернуть/развернуть">▾</button>
 </div>
 
 <div class="mob-pult hidden" id="mobPult">
   <div class="mob-pult-head">
-    <span class="mob-pult-title">🎮 Пульт</span>
-    <span id="mobPultStatus" class="mob-status">—</span>
-    <button id="mobPultLeave" class="secondary">✕ Отключить пульт</button>
+    <span id="mobPultStatus" class="mob-status off">Не подключено</span>
+    <button id="mobPultLeave" class="secondary">Отключиться</button>
   </div>
   <div class="mob-pult-body">
     <div class="card collapsed" id="mobTimerCard">
@@ -2825,8 +2828,8 @@ async function applyCell(pl) {
 
   if (n.type === 'drink') {
     if (hasShield(pl)) {
-      const msg = demoMode ? `Надо выпивка 1\nЗащита от выпивки — ${nameSpan(pl)} пьёт воду вместо пива` : `${nameSpan(pl)}: надо Пивка для рывка!\nЗащита от выпивки — пьёт воду вместо пива`;
-      log(msg, 'info', true); await showActionModal(`Защита от выпивки — пьёт воду вместо пива`, 'info', icon, true, { name: nameSpan(pl), title: typeTitle('drink') }); return false;
+      const msg = demoMode ? `Надо выпивка 1\nЗащита от выпивки — ${nameSpan(pl)} не пьёт` : `${nameSpan(pl)}: надо Пивка для рывка!\nЗащита от выпивки — не пьёт`;
+      log(msg, 'info', true); await showActionModal(`Защита от выпивки — не пьёт`, 'info', icon, true, { name: nameSpan(pl), title: typeTitle('drink') }); return false;
     }
     const dr = drinksFor(pl, n.value);
     const msg = demoMode ? `Надо выпивка 1\n${nameSpan(pl)} выпивает ${dr} ${pluralГлотки(n.value)}` : `${nameSpan(pl)}: надо Пивка для рывка!\nВыпивает ${dr} ${pluralГлотки(dr)}`;
@@ -2834,8 +2837,8 @@ async function applyCell(pl) {
   }
   if (n.type === 'drink_plus') {
     if (hasShield(pl)) {
-      const msg = demoMode ? `Надо выпивка 2\nЗащита от выпивки — ${nameSpan(pl)} пьёт воду вместо пива` : `${nameSpan(pl)}: надо На ход ноги\nЗащита от выпивки — пьёт воду вместо пива`;
-      log(msg, 'info', true); await showActionModal(`Защита от выпивки — пьёт воду вместо пива`, 'info', icon, true, { name: nameSpan(pl), title: TYPE_NAMES.drink_plus }); return false;
+      const msg = demoMode ? `Надо выпивка 2\nЗащита от выпивки — ${nameSpan(pl)} не пьёт` : `${nameSpan(pl)}: надо На ход ноги\nЗащита от выпивки — не пьёт`;
+      log(msg, 'info', true); await showActionModal(`Защита от выпивки — не пьёт`, 'info', icon, true, { name: nameSpan(pl), title: TYPE_NAMES.drink_plus }); return false;
     }
     const val = drinksFor(pl, 1 + Math.floor(Math.random() * 6));
     let msg = demoMode ? `Надо выпивка 2\n${nameSpan(pl)} выпивает ${val} ${pluralГлотки(val)}` : `${nameSpan(pl)}: надо На ход ноги\nВыпивает ${val} ${pluralГлотки(val)}`;
@@ -2859,8 +2862,8 @@ async function applyCell(pl) {
   }
   if (n.type === 'drink_gulp') {
     if (hasShield(pl)) {
-      const msg = demoMode ? `Надо выпивка 3\nЗащита от выпивки — ${nameSpan(pl)} пьёт воду вместо бокала` : `${nameSpan(pl)}: надо Бокал залпом\nЗащита от выпивки — пьёт воду вместо бокала 🍷`;
-      log(msg, 'info', true); await showActionModal(`Защита от выпивки — пьёт воду вместо бокала 🍷`, 'info', icon, true, { name: nameSpan(pl), title: typeTitle('drink_gulp') }); return false;
+      const msg = demoMode ? `Надо выпивка 3\nЗащита от выпивки — ${nameSpan(pl)} не пьёт` : `${nameSpan(pl)}: надо Бокал залпом\nЗащита от выпивки — не пьёт`;
+      log(msg, 'info', true); await showActionModal(`Защита от выпивки — не пьёт`, 'info', icon, true, { name: nameSpan(pl), title: typeTitle('drink_gulp') }); return false;
     }
     const msg = demoMode ? `Надо выпивка 3\n${nameSpan(pl)} пьет бокал залпом — с ${fem(pl, 'него', 'неё')} тост!` : `${nameSpan(pl)}: надо Бокал залпом\nПьёт бокал залпом — с тебя тост!`;
     log(msg, 'good', true); await showActionModal(`Пьёт бокал залпом — с тебя тост!`, 'good', icon, true, { name: nameSpan(pl), title: typeTitle('drink_gulp') }); return false;
@@ -3823,9 +3826,25 @@ function mobCloseRooms() {
 }
 let mobSyncTimer = null;
 
+let mobWasConnected = false;
+function mobPultStatusText(ok) {
+  const el = document.getElementById('mobPultStatus');
+  if (el) { el.textContent = ok ? 'Подключено' : 'Не подключено'; el.classList.toggle('on', !!ok); el.classList.toggle('off', !ok); }
+}
+function mobPultLeaveUpdate() {
+  const b = document.getElementById('mobPultLeave');
+  if (b) b.textContent = mobConnected ? 'Отключиться' : 'Переподключиться';
+}
+function mobPultLost() {
+  if (!mobConnected) return;
+  mobConnected = false; mobPeerPid = null; mobPeerStrategy = null; mobWasConnected = true;
+  mobPultStatusText(false); mobPultLeaveUpdate();
+}
 function mobStatusText(txt, ok) {
   const el = document.getElementById(mobRole === 'host' ? 'mobStatusText' : 'mobPultStatus');
   if (el) { el.textContent = txt; el.classList.toggle('on', !!ok); }
+  const dot = document.getElementById('mobBarDot');
+  if (dot) { dot.classList.toggle('dot-on', !!ok); dot.classList.toggle('dot-off', !ok); }
 }
 function mobSwitchSet(on) { mobSwitchEl.classList.toggle('on', on); }
 function mobIsMobile() {
@@ -3846,7 +3865,7 @@ mobSwitchEl.addEventListener('click', () => {
   }
 });
 function mobOff() {
-  mobOn = false; mobRole = null;
+  mobOn = false; mobRole = null; mobWasConnected = false;
   mobSwitchSet(false);
   document.body.classList.remove('mob-host', 'mob-pult', 'mob-role-pult');
   mobCloseRooms();
@@ -3977,6 +3996,8 @@ function mobConnectHost(code) {
       mobConnected = false; mobPeerPid = null;
       mobStatusText('Ожидание пульта…', false);
       clearInterval(mobSyncTimer);
+      try { pc.close(); } catch (e) {}
+      pc = null;
     };
     dc.onclose = drop;
     pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'disconnected' || st === 'failed' || st === 'closed') drop(); };
@@ -4000,7 +4021,7 @@ function mobConnectHost(code) {
               }
             }
           } catch (e) {}
-          setTimeout(poll, 1500);
+          setTimeout(poll, 500);
         };
         poll();
       } catch (e) {}
@@ -4030,7 +4051,7 @@ function mobConnectHost(code) {
                   mobOnPultConnected();
                 };
                 dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2); else if (d2.t === 'dice') mobPultDice(d2.v); };
-                const drop2 = () => { if (mobConnected) { mobConnected = false; mobPeerPid = null; mobStatusText('Не подключено 🔴'); } };
+                const drop2 = () => { if (mobConnected) mobPultLost(); };
                 dc.onclose = drop2;
                 pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'failed' || st === 'closed') drop2(); };
               };
@@ -4044,7 +4065,7 @@ function mobConnectHost(code) {
           }
         }
       } catch (e) {}
-      if (!mobConnected) setTimeout(poll, 1300);
+      if (!mobConnected) setTimeout(poll, 500);
     };
     poll();
   }
@@ -4103,10 +4124,7 @@ function mobAttachPultRoom(strategy) {
     mobOnPultConnected();
   });
   room.onPeerLeave((pid) => {
-    if (pid === mobPeerPid) {
-      mobPeerPid = null; mobPeerStrategy = null; mobConnected = false;
-      mobStatusText('Не подключено 🔴', false);
-    }
+    if (pid === mobPeerPid) mobPultLost();
   });
 }
 function mobOnPultData(d) {
@@ -4193,10 +4211,12 @@ function mobStartPult() {
   document.getElementById('mobConnErr').textContent = '';
   const inp = document.getElementById('mobCodeInput');
   inp.value = '';
+  mobWasConnected = false;
+  mobPultStatusText(false); mobPultLeaveUpdate();
   setTimeout(() => inp.focus(), 50);
 }
-function mobConnectPult() {
-  const code = document.getElementById('mobCodeInput').value.trim();
+function mobConnectPult(codeOverride) {
+  const code = (codeOverride || document.getElementById('mobCodeInput').value).trim();
   const err = document.getElementById('mobConnErr');
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Введи код из 4 цифр'; return; }
   mobCode = code;
@@ -4210,9 +4230,15 @@ function mobConnectPult() {
   try { mobAttachPultRoom(seq[0]); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; return; }
   if (mobPultTimer) clearTimeout(mobPultTimer);
   const rest = seq.slice(1);
-  let idx = 0;
+  let idx = 0, attempt = 0;
   const step = () => {
-    if (mobConnected || idx >= rest.length) { if (!mobConnected) err.textContent = 'Не подключилось. Проверь код и сеть.'; return; }
+    if (mobConnected) return;
+    if (idx >= rest.length) {
+      attempt++;
+      if (attempt < 2) { idx = 0; step(); return; }
+      err.textContent = 'Не подключилось. Проверь код и сеть или нажми «Переподключиться».';
+      return;
+    }
     const strat = rest[idx++];
     err.textContent = 'Канал ' + strat + ' не отвечает — пробуем запасной…';
     try { mobAttachPultRoom(strat); } catch (e) {}
@@ -4221,7 +4247,7 @@ function mobConnectPult() {
         if (mobRooms[strat]) { try { mobRooms[strat].room.leave && mobRooms[strat].room.leave(); } catch (e) {} delete mobRooms[strat]; }
         step();
       }
-    }, 12000);
+    }, 6000);
   };
   mobPultTimer = setTimeout(() => {
     if (!mobConnected) {
@@ -4229,14 +4255,15 @@ function mobConnectPult() {
       if (fr) { try { fr.room.leave && fr.room.leave(); } catch (e) {} delete mobRooms[seq[0]]; }
       step();
     }
-  }, 12000);
+  }, 6000);
 }
 function mobOnPultConnected() {
   mobOn = true; mobSwitchSet(true);
   document.getElementById('mobConnectModal').classList.remove('show');
   document.body.classList.add('mob-pult');
   document.getElementById('mobPult').classList.remove('hidden');
-  mobStatusText('Подключено 🟢', true);
+  mobWasConnected = true;
+  mobPultStatusText(true); mobPultLeaveUpdate();
   mobRenderDice(document.getElementById('mobDice'), 5);
   mobSendPult({ t: 'hello' });
 }
@@ -4398,7 +4425,12 @@ document.getElementById('mobConnToHost').addEventListener('click', () => {
 });
 document.getElementById('mobBarToPult').addEventListener('click', () => { mobOff(); mobStartPult(); });
 document.getElementById('mobOffBtn').addEventListener('click', mobOff);
-document.getElementById('mobPultLeave').addEventListener('click', mobOff);
+document.getElementById('mobPultLeave').addEventListener('click', () => {
+  if (mobConnected || !mobWasConnected) { mobOff(); return; }
+  mobCloseRooms();
+  mobPultStatusText(false);
+  mobConnectPult(mobCode);
+});
 document.getElementById('mobDice').addEventListener('click', () => {
   if (window.__mobModalNow) { mobSendPult({ t: 'ok' }); return; }
   const s = window.__mobLastState;
@@ -4465,8 +4497,10 @@ if (mobIsMobile()) {
   const _hb = document.getElementById('mobHostBar');
   if (_hb) _hb.classList.add('collapsed');
 }
+document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && document.hidden) mobPultLost(); });
+document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.6</div>
+<div class="ver-badge">v0.9</div>
 </body>
 </html>
