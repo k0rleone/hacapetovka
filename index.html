@@ -4004,6 +4004,7 @@ function mobConnectHost(code) {
     if (bar > 0) { key = v.slice(bar + 1).trim(); v = v.slice(0, bar).trim().replace(/\/+$/, ''); }
     if (v && !/^https?:\/\//.test(v)) v = 'https://' + v;
     if (v) { mobSignUrl = v; mobSignKey = key; localStorage.setItem('mobSignUrl', key ? v + '|' + key : v); }
+    else if (!mobSignUrl) { mobSignUrl = 'https://qfjutypejbketbpsmidk.supabase.co/rest/v1'; mobSignKey = 'sb_publishable_0M-qOuQ11uMt8AQbjZ72jA_RtQD3NGc'; }
     return v;
   }
   function mobFetchT(u, opts, ms) {
@@ -4080,8 +4081,8 @@ function mobConnectHost(code) {
         if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (e) {} }
         else if (mobFb) { try { mobKvPost('state', d); } catch (e) {} }
       }, recv: null };
-      mobStatusText('Пульт подключён 🟢 (резервный канал)', true);
-      netLog('📱 Пульт подключён (резервный канал)');
+      mobStatusText('Резервный канал активен — ждём пульт…', false);
+      netLog('📡 Резервный канал активен — ждём пульт');
       mobSendState();
       clearInterval(mobSyncTimer);
       mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 2000);
@@ -4297,6 +4298,11 @@ function mobAttachPultRoom(strategy) {
 }
 function mobOnPultData(d) {
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello' && mobFb) {
+    mobStatusText('Пульт подключён 🟢 (резервный канал)', true);
+    netLog('📱 Пульт подключён (резервный канал)');
+    return;
+  }
   if (d.t === 'roll') {
     if (!busy && gameStarted && !gameOver && players[current] && players[current].skip <= 0) doRoll();
   } else if (d.t === 'ok') {
@@ -4721,6 +4727,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.20</div>
+<div class="ver-badge">v0.21</div>
 </body>
 </html>
