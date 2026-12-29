@@ -973,7 +973,7 @@
     <div class="modal-title">Режим пульта</div>
     <div class="mob-note">Этот экран — стол с картой, телефон — пульт: на телефоне открой этот же файл, включи MOB и введи код стола.</div>
     <div class="mob-note">Адрес signaling (HTTPS-канал, необязательно):</div>
-    <input id="mobSignInput" type="text" autocomplete="off" placeholder="https://имя.deno.dev" style="font-size:13px">
+    <input id="mobSignInput" type="text" autocomplete="off" placeholder="адрес signaling или URL|ключ Supabase" style="font-size:13px">
     <button id="mobRoleHost">🖥 Это стол — карта на весь экран</button>
     <button id="mobRolePult" class="secondary">📱 Это телефон — подключиться по коду</button>
     <button id="mobRoleCancel" class="secondary">Отмена</button>
@@ -986,7 +986,7 @@
     <div class="mob-note">На экране-столе включи свитч MOB и введи здесь показанный код (4 цифры).</div>
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
     <div class="mob-note">Адрес signaling (HTTPS-канал, необязательно — тот же, что на столе):</div>
-    <input id="mobSignInput2" type="text" autocomplete="off" placeholder="https://имя.deno.dev" style="font-size:13px">
+    <input id="mobSignInput2" type="text" autocomplete="off" placeholder="адрес signaling или URL|ключ Supabase" style="font-size:13px">
     <div class="mob-err" id="mobConnErr"></div>
     <button id="mobConnectBtn">Подключиться</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
@@ -3706,6 +3706,7 @@ function mobConnectHost(code) {
   document.getElementById('mobCodeText').textContent = code;
   mobStatusText('Поднимаем комнату…', false);
   try {
+    mobSupaLast = {};
     mobReadSignUrl();
     mobAttachHttpsHost();
     mobAttachHostRoom('nostr', TRYSTERO);
@@ -3724,20 +3725,46 @@ function mobConnectHost(code) {
     ]
   };
   let mobSignUrl = '';
+  let mobSignKey = '';
+  let mobSupaLast = {};
   function mobHttpsBase() { return mobSignUrl.replace(/\/+$/, ''); }
   function mobReadSignUrl() {
     const i2 = document.getElementById('mobSignInput2');
     const i1 = document.getElementById('mobSignInput');
     let v = ((i2 && i2.value.trim()) || (i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
+    let key = '';
+    const bar = v.indexOf('|');
+    if (bar > 0) { key = v.slice(bar + 1).trim(); v = v.slice(0, bar).trim().replace(/\/+$/, ''); }
     if (v && !/^https?:\/\//.test(v)) v = 'https://' + v;
-    if (v) { mobSignUrl = v; localStorage.setItem('mobSignUrl', v); }
+    if (v) { mobSignUrl = v; mobSignKey = key; localStorage.setItem('mobSignUrl', key ? v + '|' + key : v); }
     return v;
   }
   function mobKvPost(ch, obj) {
-    return fetch(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: JSON.stringify(obj) });
+    const body = JSON.stringify(obj);
+    if (mobSignKey) {
+      return fetch(mobHttpsBase() + '/signaling', { method: 'POST', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ room: String(mobCode), ch: ch, body: body }) });
+    }
+    return fetch(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: body });
   }
   async function mobKvPoll(ch, since) {
-    const r = await fetch(mobHttpsBase() + '/poll?room=' + encodeURIComponent(mobCode) + '&ch=' + ch + '&since=' + since, { cache: 'no-store' });
+    let r;
+    if (mobSignKey) {
+      const lastId = mobSupaLast[ch] || 0;
+      const u = mobHttpsBase() + '/signaling?room=eq.' + encodeURIComponent(String(mobCode)) + '&ch=eq.' + encodeURIComponent(ch) + '&id=gt.' + lastId + '&select=id,body&order=id.asc';
+      r = await fetch(u, { cache: 'no-store', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey } });
+      if (!r.ok) return null;
+      const rows = await r.json();
+      const msgs = [];
+      let last = lastId;
+      for (const row of (rows || [])) {
+        const id = parseInt(row && row.id, 10);
+        if (!isNaN(id) && id > last) last = id;
+        try { msgs.push(JSON.parse(row && row.body)); } catch (e) {}
+      }
+      mobSupaLast[ch] = last;
+      return { last, msgs };
+    }
+    r = await fetch(mobHttpsBase() + '/poll?room=' + encodeURIComponent(mobCode) + '&ch=' + ch + '&since=' + since, { cache: 'no-store' });
     if (!r.ok) return null;
     const arr = await r.json();
     let last = since;
@@ -3983,6 +4010,7 @@ function mobConnectPult() {
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Введи код из 4 цифр'; return; }
   mobCode = code;
   if (Object.keys(mobRooms).length) mobCloseRooms();
+  mobSupaLast = {};
   mobReadSignUrl();
   const seq = [];
   if (mobHttpsBase()) seq.push('https');
