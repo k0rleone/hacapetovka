@@ -3967,7 +3967,9 @@ function mobConnectHost(code) {
       { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
       { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
       { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
     ]
   };
   let mobSignUrl = '';
@@ -4048,7 +4050,11 @@ function mobConnectHost(code) {
       pc = null;
     };
     dc.onclose = drop;
-    pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'disconnected' || st === 'failed' || st === 'closed') drop(); };
+    pc.oniceconnectionstatechange = () => {
+      const st = pc.iceConnectionState;
+      if (st === 'checking' && !mobConnected) mobStatusText('Соединяемся…', false);
+      if (st === 'disconnected' || st === 'failed' || st === 'closed') drop();
+    };
     (async () => {
       try {
         await pc.setLocalDescription(await pc.createOffer());
@@ -4101,7 +4107,13 @@ function mobConnectHost(code) {
                 dc.onmessage = (ev) => { let d2; try { d2 = JSON.parse(ev.data); } catch (x) { return; } if (d2.t === 'state') renderMobState(d2); else if (d2.t === 'dice') mobPultDice(d2.v); };
                 const drop2 = () => { if (mobConnected) mobPultLost(); };
                 dc.onclose = drop2;
-                pc.oniceconnectionstatechange = () => { const st = pc.iceConnectionState; if (st === 'failed' || st === 'closed') drop2(); };
+                pc.oniceconnectionstatechange = () => {
+                  const st = pc.iceConnectionState;
+                  const ice = document.getElementById('mobConnErr');
+                  if (st === 'checking') { if (ice && !mobConnected) ice.textContent = 'Соединяемся (ICE)…'; }
+                  else if (st === 'failed') { if (ice && !mobConnected) ice.textContent = 'Не удалось пробить NAT (ICE failed) — пробуем запасной канал…'; }
+                  if (st === 'failed' || st === 'closed') drop2();
+                };
               };
               await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
               for (const c of (m.ice || [])) { try { await pc.addIceCandidate(c); } catch (e2) {} }
@@ -4559,6 +4571,6 @@ document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && 
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.13</div>
+<div class="ver-badge">v0.14</div>
 </body>
 </html>
