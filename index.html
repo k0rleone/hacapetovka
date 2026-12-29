@@ -702,17 +702,25 @@
   body.mob-host .side { display: none; }
   body.mob-role-pult .board-scroll, body.mob-role-pult .side { display: none !important; }
   .mob-host-bar {
-    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-    z-index: 90; display: flex; align-items: center; gap: 12px;
-    background: rgba(20,20,38,0.92); border: 1px solid #3a3a5e; border-radius: 12px;
-    padding: 8px 14px; font-size: 14px; box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 95; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    background: rgba(20,20,38,0.94); border: 1px solid #3a3a5e; border-radius: 16px;
+    padding: 16px 26px; font-size: 14px; box-shadow: 0 8px 34px rgba(0,0,0,0.6);
+    text-align: center; min-width: 260px;
   }
   .mob-host-bar.hidden { display: none; }
   .mob-bar-fold { background: transparent; border: none; color: #ffd24a; font-size: 15px; line-height: 1; padding: 2px 6px; cursor: pointer; transition: transform 0.2s; }
-  .mob-host-bar.collapsed { padding: 6px 10px; gap: 8px; }
+  .mob-host-bar .mob-bar-fold { position: absolute; top: 6px; right: 8px; }
+  .mob-host-bar.collapsed {
+    top: 8px; left: 126px; transform: none; flex-direction: row; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 10px; font-size: 12px; min-width: 0; text-align: left;
+    background: rgba(20,20,38,0.88); box-shadow: 0 2px 10px rgba(0,0,0,0.45); line-height: 1.1;
+  }
+  .mob-host-bar.collapsed .mob-emo { display: none; }
+  .mob-host-bar.collapsed .mob-bar-fold { position: static; transform: rotate(-90deg); }
   .mob-host-bar.collapsed .mob-bar-full { display: none; }
-  .mob-host-bar.collapsed .mob-bar-fold { transform: rotate(-90deg); }
   .mob-host-bar b { color: #ffd24a; font-size: 20px; letter-spacing: 4px; }
+  .mob-host-bar.collapsed b { font-size: 14px; letter-spacing: 2px; }
   .mob-status { font-size: 14px; color: #8a8ab8; }
   .mob-status.on { color: #46c46a; }
   .mob-note { font-size: 14px; color: #a8a8c8; margin: 4px 0 12px; text-align: center; line-height: 1.4; }
@@ -744,7 +752,8 @@
   .mob-pult .secondary { font-size: 15px; padding: 8px 12px; }
   .mob-pult .player { font-size: 16px; padding: 10px; }
   .mob-pult .player .dot { width: 28px; height: 28px; }
-  .mob-ok-text { font-size: 17px; line-height: 1.45; margin-bottom: 12px; }
+  .mob-ok-text { font-size: 17px; line-height: 1.45; margin-bottom: 12px; max-height: 36vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .mob-hint { font-size: 12px; color: #8a8ab8; margin: 0 0 8px; text-align: center; }
   .mob-setup-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
   .mob-setup-row input { flex: 1; min-width: 0; }
   .mob-gpick { display: flex; gap: 4px; }
@@ -773,19 +782,20 @@
     .mob-pult-body { padding: 8px 9px 14px; gap: 7px; }
     .mob-pult .card { padding: 8px 9px 9px; }
     .mob-pult .card-title { font-size: 13.5px; padding-bottom: 5px; margin-bottom: 7px; }
-    .mob-big-timer { font-size: clamp(38px, 13vw, 54px); }
+    .mob-big-timer { font-size: clamp(30px, 9.5vw, 38px); }
     .mob-dice { width: 70px; height: 70px; border-radius: 16px; padding: 9px; }
     .mob-dice-area { gap: 10px; margin-bottom: 8px; }
     .mob-pult button { font-size: 15px; padding: 9px 12px; border-radius: 9px; }
     .mob-pult .secondary { font-size: 13px; padding: 7px 10px; }
     .mob-pult .player { font-size: 13.5px; padding: 7px 8px; }
     .mob-pult .player .dot { width: 22px; height: 22px; }
-    .mob-ok-text { font-size: 14.5px; line-height: 1.4; margin-bottom: 8px; }
+    .mob-ok-text { font-size: 14px; line-height: 1.38; margin-bottom: 8px; max-height: 30vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .mob-setup-row { margin-bottom: 5px; gap: 6px; }
     .mob-setup-row input { font-size: 16px; padding: 5px 8px; }
     .mob-gpick button { padding: 5px 10px; font-size: 13px; }
     .mob-colorpick { margin: 0 0 4px 28px; }
     .mob-colorpick button { width: 18px; height: 18px; }
+    .mob-hint { font-size: 11px; margin: 0 0 6px; }
     .t-group .t-line { font-size: 12px; }
     .t-group .t-timer { font-size: 15px; }
   }
@@ -1027,8 +1037,6 @@
     <div class="modal-title">Подключение пульта</div>
     <div class="mob-note">На экране-столе включи свитч MOB и введи здесь показанный код (4 цифры).</div>
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
-    <div class="mob-note">Адрес signaling (HTTPS-канал, необязательно — тот же, что на столе):</div>
-    <input id="mobSignInput2" type="text" autocomplete="off" placeholder="адрес signaling или URL|ключ Supabase" style="font-size:13px">
     <div class="mob-err" id="mobConnErr"></div>
     <button id="mobConnectBtn">Подключиться</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
@@ -1037,7 +1045,7 @@
 
 <div class="mob-host-bar hidden" id="mobHostBar">
   <button id="mobBarFold" class="mob-bar-fold" title="Свернуть/развернуть">▾</button>
-  <span>📱 <span class="mob-bar-full">код пульта:</span> <b id="mobCodeText">····</b></span>
+  <span><span class="mob-emo">📱</span> <span class="mob-bar-full">код пульта:</span> <b id="mobCodeText">····</b></span>
   <span id="mobStatusText" class="mob-status mob-bar-full">Ожидание пульта…</span>
   <button id="mobOffBtn" class="secondary mob-bar-full">✕ Выключить</button>
 </div>
@@ -1061,9 +1069,10 @@
       <div class="card-body"><div id="mobPlayers"></div></div>
     </div>
     <div class="card collapsed" id="mobTurnCard">
-      <div class="card-title">🎲 Настройка / ход <span class="arrow">▼</span></div>
+      <div class="card-title">🎲 Настройка и ход <span class="arrow">▼</span></div>
       <div class="card-body">
         <div id="mobSetupBlock">
+          <div class="mob-hint">Пол и цвет меняются до старта партии</div>
           <div class="field mob-count-field">
             <label>Количество игроков</label>
             <select id="mobPlayerCount">
@@ -1084,7 +1093,7 @@
       </div>
     </div>
     <div class="card collapsed" id="mobOkCard">
-      <div class="card-title">✅ ОК / Продолжить <span class="arrow">▼</span></div>
+      <div class="card-title">✅ Действие <span class="arrow">▼</span></div>
       <div class="card-body">
         <div id="mobOkText" class="mob-ok-text">—</div>
         <button id="mobOkBtn" disabled>ОК</button>
@@ -2319,7 +2328,7 @@ function renderPlayers() {
     if (pl.task) extra += ' · 💪';
     div.innerHTML = `
       <span class="dot" style="background:${pl.color}"></span>
-      <span class="name">${pl.name}</span>
+      <span class="name">${pl.name} · ${pl.female ? 'Ж' : 'М'}</span>
       <span class="pos">кл. ${pl.pos + 1}${extra}</span>
     `;
     el.appendChild(div);
@@ -3740,6 +3749,7 @@ function mobStatusText(txt, ok) {
 function mobSwitchSet(on) { mobSwitchEl.classList.toggle('on', on); }
 mobSwitchEl.addEventListener('click', () => {
   if (mobOn) { mobOff(); return; }
+  document.getElementById('mobSignInput').value = localStorage.getItem('mobSignUrl') || '';
   document.getElementById('mobRoleModal').classList.add('show');
 });
 function mobOff() {
@@ -3804,9 +3814,8 @@ function mobConnectHost(code) {
   let mobSupaLast = {};
   function mobHttpsBase() { return mobSignUrl.replace(/\/+$/, ''); }
   function mobReadSignUrl() {
-    const i2 = document.getElementById('mobSignInput2');
     const i1 = document.getElementById('mobSignInput');
-    let v = ((i2 && i2.value.trim()) || (i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
+    let v = ((i1 && i1.value.trim()) || localStorage.getItem('mobSignUrl') || '').trim().replace(/\/+$/, '');
     let key = '';
     const bar = v.indexOf('|');
     if (bar > 0) { key = v.slice(bar + 1).trim(); v = v.slice(0, bar).trim().replace(/\/+$/, ''); }
@@ -4139,7 +4148,7 @@ function renderMobState(d) {
   if (tg.innerHTML !== tHtml) tg.innerHTML = tHtml;
   const badges = (p) => (p.skip > 0 ? ' · ⏭' + p.skip : '') + (p.shield > 0 ? ' · 💊' + p.shield : '') + (p.onBench ? ' · 🚬' : '') + (p.task ? ' · 💪' : '');
   const pHtml = (d.players || []).map((p, i) =>
-    `<div class="player${i === d.current && !d.gameOver ? ' active' : ''}"><span class="dot" style="background:${p.color}"></span><span class="name">${p.name}</span><span class="pos">кл. ${p.pos + 1}${badges(p)}</span></div>`
+    `<div class="player${i === d.current && !d.gameOver ? ' active' : ''}"><span class="dot" style="background:${p.color}"></span><span class="name">${p.name} · ${p.female ? 'Ж' : 'М'}</span><span class="pos">кл. ${p.pos + 1}${badges(p)}</span></div>`
   ).join('');
   const pl = document.getElementById('mobPlayers');
   if (pl.innerHTML !== pHtml) pl.innerHTML = pHtml;
@@ -4176,9 +4185,11 @@ function renderMobSetup(s) {
   const key = JSON.stringify(s);
   if (wrap.dataset.sig === key) return;
   wrap.dataset.sig = key;
-  wrap.innerHTML = s.players.map((p, i) => {
-    const col = p.color || PLAYER_PIECES[i]?.color || PLAYER_PIECES[0].color;
-    return `
+  const rows = Array.from(wrap.querySelectorAll('.mob-setup-row'));
+  if (rows.length !== s.players.length) {
+    wrap.innerHTML = s.players.map((p, i) => {
+      const col = p.color || PLAYER_PIECES[i]?.color || PLAYER_PIECES[0].color;
+      return `
     <div class="mob-setup-row" data-i="${i}" data-color="${col}">
       <span class="dot mob-dot" style="background:${col};width:22px;height:22px;"></span>
       <input type="text" maxlength="12" value="${escapeHtml(p.name || '')}" data-role="name">
@@ -4190,7 +4201,27 @@ function renderMobSetup(s) {
     <div class="mob-colorpick" data-for="${i}">
       ${PLAYER_PIECES.map(c => `<button type="button" data-c="${c.color}" class="${col === c.color ? 'on' : ''}" title="${c.name}"></button>`).join('')}
     </div>`;
-  }).join('');
+    }).join('');
+    return;
+  }
+  s.players.forEach((p, i) => {
+    const row = rows[i];
+    const col = p.color || PLAYER_PIECES[i]?.color || PLAYER_PIECES[0].color;
+    if (row.dataset.color !== col) {
+      row.dataset.color = col;
+      const dotEl = row.querySelector('.mob-dot');
+      if (dotEl) dotEl.style.background = col;
+      const holder = wrap.querySelector('.mob-colorpick[data-for="' + i + '"]');
+      if (holder) holder.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.c === col));
+    }
+    const inp = row.querySelector('input');
+    if (document.activeElement !== inp && inp.value !== (p.name || '')) inp.value = p.name || '';
+    const onF = !!p.female;
+    row.querySelectorAll('button[data-g]').forEach(x => {
+      const on = (x.dataset.g === 'f') === onF;
+      if (x.classList.contains('on') !== on) x.classList.toggle('on', on);
+    });
+  });
 }
 function mobSendSetup(force) {
   if (mobRole !== 'pult' || !mobConnected) return;
@@ -4245,6 +4276,15 @@ document.getElementById('mobRestartBtn').addEventListener('click', () => mobSend
 document.getElementById('mobPauseBtn').addEventListener('click', () => mobSendPult({ t: 'pause' }));
 document.getElementById('mobCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') mobConnectPult(); });
 document.getElementById('mobSetupRows').addEventListener('input', (e) => { if (e.target.matches('input')) mobSendSetup(); });
+document.getElementById('mobSetupRows').addEventListener('pointerdown', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.c || t.dataset.g) {
+    if (t === window.__mobLastBtn && Date.now() - window.__mobLastTap < 500) return;
+    window.__mobLastBtn = t; window.__mobLastTap = Date.now();
+    t.click();
+  }
+});
 document.getElementById('mobSetupRows').addEventListener('click', (e) => {
   const cb = e.target.closest('button[data-c]');
   if (cb) {
@@ -4253,7 +4293,7 @@ document.getElementById('mobSetupRows').addEventListener('click', (e) => {
     if (row) {
       row.dataset.color = cb.dataset.c;
       const dotEl = row.querySelector('.mob-dot');
-      if (dotEl) dotEl.style.background = cb.dataset.color;
+      if (dotEl) dotEl.style.background = cb.dataset.c;
       cb.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === cb));
       mobSendSetup();
     }
@@ -4271,6 +4311,6 @@ document.querySelectorAll('#mobPult .card-title').forEach(t => t.addEventListene
 document.getElementById('mobBarFold').addEventListener('click', () => document.getElementById('mobHostBar').classList.toggle('collapsed'));
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.2.2-mob · 29.12 · test</div>
+<div class="ver-badge">v0.2.3-mob · 29.12 · test</div>
 </body>
 </html>
