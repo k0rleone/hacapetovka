@@ -759,6 +759,9 @@
   .mob-connect-modal button { margin-top: 7px; }
   .mob-connect-modal .mob-note { margin-bottom: 10px; }
   .mob-connect-modal input { margin-bottom: 2px; }
+  .mob-progress-wrap { height: 6px; background: #23233f; border-radius: 4px; overflow: hidden; margin: 6px 0 3px; }
+  .mob-progress { height: 100%; width: 0%; background: #4a6cf7; border-radius: 4px; transition: width 0.3s; }
+  .mob-progress-pct { font-size: 12px; color: #8a8ab8; text-align: center; min-height: 15px; }
   #mobCodeInput {
     font-size: 26px; text-align: center; letter-spacing: 10px; width: 100%;
     background: #1a1a30; color: #fff; border: 1px solid #3a3a5e; border-radius: 8px; padding: 10px;
@@ -1120,6 +1123,8 @@
     <div class="mob-note">Введите 4-значный код</div>
     <input id="mobCodeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····">
     <div class="mob-err" id="mobConnErr"></div>
+    <div class="mob-progress-wrap"><div class="mob-progress" id="mobConnBar"></div></div>
+    <div class="mob-progress-pct" id="mobConnPct"></div>
     <button id="mobConnectBtn">Подключиться</button>
     <button id="mobConnToHost" class="secondary">🖥 Это стол — карта на весь экран</button>
     <button id="mobPultCancel" class="secondary">Отмена</button>
@@ -3857,6 +3862,13 @@ function mobCloseRooms() {
 let mobSyncTimer = null;
 
 let mobWasConnected = false;
+let mobConnProgress = null;
+function mobConnSetProgress(p, txt) {
+  const bar = document.getElementById('mobConnBar');
+  const pc = document.getElementById('mobConnPct');
+  if (bar) bar.style.width = Math.round(p) + '%';
+  if (pc) pc.textContent = txt;
+}
 function mobPultStatusText(ok) {
   const el = document.getElementById('mobPultStatus');
   if (el) { el.textContent = ok ? 'Подключено' : 'Не подключено'; el.classList.toggle('on', !!ok); el.classList.toggle('off', !ok); }
@@ -3895,6 +3907,7 @@ mobSwitchEl.addEventListener('click', () => {
 });
 function mobOff() {
   mobOn = false; mobRole = null; mobWasConnected = false;
+  if (mobConnProgress) { clearInterval(mobConnProgress); mobConnProgress = null; }
   mobSwitchSet(false);
   document.body.classList.remove('mob-host', 'mob-pult', 'mob-role-pult');
   mobCloseRooms();
@@ -4245,7 +4258,7 @@ function mobStartPult() {
   setTimeout(() => inp.focus(), 50);
 }
 function mobConnectPult(codeOverride) {
-  const code = (codeOverride || document.getElementById('mobCodeInput').value).trim();
+  const code = (typeof codeOverride === 'string' && codeOverride ? codeOverride : document.getElementById('mobCodeInput').value).trim();
   const err = document.getElementById('mobConnErr');
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Введи код из 4 цифр'; return; }
   mobCode = code;
@@ -4256,7 +4269,14 @@ function mobConnectPult(codeOverride) {
   if (mobHttpsBase()) seq.push('https');
   seq.push('nostr', 'mqtt', 'torrent');
   err.textContent = 'Подключение…';
-  try { mobAttachPultRoom(seq[0]); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; return; }
+  const connT0 = Date.now();
+  if (mobConnProgress) clearInterval(mobConnProgress);
+  mobConnProgress = setInterval(() => {
+    if (mobConnected) { clearInterval(mobConnProgress); mobConnProgress = null; mobConnSetProgress(100, 'Подключено'); return; }
+    const p = Math.min(95, (Date.now() - connT0) / 100); // 0->95% за ~9.5с
+    mobConnSetProgress(p, Math.round(p) + '%');
+  }, 300);
+  try { mobAttachPultRoom(seq[0]); } catch (e) { err.textContent = 'Не удалось загрузить модуль связи. Проверь интернет.'; clearInterval(mobConnProgress); mobConnProgress = null; mobConnSetProgress(0, ''); return; }
   if (mobPultTimer) clearTimeout(mobPultTimer);
   const rest = seq.slice(1);
   let idx = 0, attempt = 0;
@@ -4266,6 +4286,7 @@ function mobConnectPult(codeOverride) {
       attempt++;
       if (attempt < 2) { idx = 0; step(); return; }
       err.textContent = 'Не подключилось. Проверь код и сеть или нажми «Переподключиться».';
+      clearInterval(mobConnProgress); mobConnProgress = null; mobConnSetProgress(0, '');
       return;
     }
     const strat = rest[idx++];
@@ -4530,6 +4551,6 @@ document.addEventListener('visibilitychange', () => { if (mobRole === 'pult' && 
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.11</div>
+<div class="ver-badge">v0.12</div>
 </body>
 </html>
