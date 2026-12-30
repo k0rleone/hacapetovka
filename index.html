@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Голос Хацапетовки — Пивной рай</title>
@@ -3979,6 +3980,10 @@ function mobConnectHost(code) {
     mobAttachHostRoom('nostr', TRYSTERO);
     mobAttachHostRoom('mqtt', TRYMQ);
     mobAttachHostRoom('torrent', TRYTOR);
+    // ⚡ SUPABASE FIX: Realtime — основной канал; REST-страховка остаётся включенной
+    mobReadSignUrl();
+    mobRealtimeConnect(code, 'host');
+    mobAttachHttpsHost();
   } catch (e) { mobStatusText('Ошибка сети: не удалось загрузить модуль связи', false); return; }
   mobStatusText('Ожидание пульта…', false);
 }
@@ -4257,6 +4262,83 @@ function mobConnectHost(code) {
     };
     poll();
   }
+// ============================================
+// 🟢 SUPABASE REALTIME — основной канал стол <-> пульт (WebSocket push)
+// Порядок каналов: Realtime (мгновенный) -> прямые P2P (nostr/mqtt/torrent)
+// -> старый REST-поллинг (тихая страховка, тот же Supabase-проект).
+// ============================================
+const SUPABASE_URL = 'https://qfjutypejbketbpsmidk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_0M-qOuQ11uMt8AQbjZ72jA_RtQD3NGc';
+let sbClient = null;
+let mobChannel = null;
+let mobRealtimeOn = false;
+let mobCmdSeen = new Set();
+function mobSbInit() {
+  if (sbClient || !window.supabase) return;
+  try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.warn('[mob-realtime] init:', e); }
+}
+// ⚡ SUPABASE FIX: единая точка подключения к Realtime-каналу комнаты
+function mobRealtimeConnect(code, role) {
+  mobSbInit();
+  if (!sbClient) return;
+  if (mobChannel) { try { sbClient.removeChannel(mobChannel); } catch (e) {} mobChannel = null; }
+  mobRealtimeOn = false;
+  const ch = sbClient.channel('mob-' + code, { config: { broadcast: { self: false, ack: false } } });
+  ch.on('broadcast', { event: 'mob-msg' }, ({ payload }) => {
+    try {
+      const body = (payload || {}).body;
+      if (!body || typeof body !== 'object') return;
+      if (body.ts && Date.now() - body.ts > 30000) return; // отбрасываем очень старые сообщения
+      if (role === 'host') {
+        // ⚡ дедуп: команда с тем же ts обрабатывается один раз (защита от дублей каналов)
+        if (body.ts) {
+          if (mobCmdSeen.has(body.ts)) return;
+          mobCmdSeen.add(body.ts);
+          if (mobCmdSeen.size > 100) mobCmdSeen.delete(mobCmdSeen.values().next().value);
+        }
+        mobOnPultData(body);
+      } else {
+        if (body.t === 'state') renderMobState(body);
+        else if (body.t === 'dice') mobPultDice(body.v);
+      }
+    } catch (e) {}
+  });
+  ch.subscribe((status) => {
+    if (status === 'SUBSCRIBED') {
+      mobRealtimeOn = true;
+      console.log('[mob-realtime] подписан:', role, code);
+      if (role === 'pult' && (!mobConnected || mobPeerStrategy === 'https')) {
+        // ⚡ переход с REST-страховки на быстрый Realtime
+        if (mobConnected && mobPeerStrategy === 'https') {
+          if (mobRooms.https) delete mobRooms.https;
+          mobFb = false;
+          try { localStorage.removeItem('mobFb'); } catch (e) {}
+        }
+        mobConnected = true; mobPeerPid = 'realtime'; mobPeerStrategy = 'realtime';
+        mobRooms.realtime = { room: null, send: (d) => mobRealtimeSend('cmd', d), recv: null };
+        mobOnPultConnected();
+        mobConnSetProgress(0, '');
+        mobRealtimeSend('cmd', { t: 'hello' });
+      } else if (role === 'host') {
+        mobStatusText('Realtime-канал активен — ждём пульт…', false);
+        netLog('🟢 Realtime-канал активен');
+        if (!mobSyncTimer) mobSyncTimer = setInterval(() => {
+          const s = mobStateSig();
+          if (s !== mobLastStateSig || Date.now() - mobLastStateAt > 10000) mobSendState();
+        }, 700);
+      }
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      mobRealtimeOn = false;
+      console.warn('[mob-realtime] статус:', status);
+    }
+  });
+  mobChannel = ch;
+}
+// ⚡ SUPABASE FIX: отправка через broadcast
+function mobRealtimeSend(ch, body) {
+  if (!mobChannel || !mobRealtimeOn) return;
+  try { mobChannel.send({ type: 'broadcast', event: 'mob-msg', payload: { ch: ch, body: Object.assign({}, body, { ts: Date.now() }) } }); } catch (e) {}
+}
 function mobRelayCfg(strategy) {
   if (strategy === 'nostr') return {
     relayUrls: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.wine', 'wss://nostr.mom', 'wss://relay.nostraddress.com', 'wss://nostr.data.haus'],
@@ -4311,9 +4393,15 @@ function mobAttachPultRoom(strategy) {
     }
   });
   room.onPeerJoin((pid) => {
-    if (mobConnected) return;
+    if (mobConnected && mobPeerStrategy !== 'https' && mobPeerStrategy !== 'realtime') return;
+    // ⚡ переход с резервного (REST/Realtime) на прямой канал
+    if (mobConnected && (mobPeerStrategy === 'https' || mobPeerStrategy === 'realtime')) {
+      if (mobRooms.https) delete mobRooms.https;
+      if (mobRooms.realtime) delete mobRooms.realtime;
+      mobFb = false;
+      try { localStorage.removeItem('mobFb'); } catch (e) {}
+    }
     mobPeerPid = pid; mobPeerStrategy = strategy; mobConnected = true;
-    if (mobFb) { mobFb = false; if (mobRooms.https) delete mobRooms.https; try { localStorage.removeItem('mobFb'); } catch (e) {} }
     if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
     mobOnPultConnected();
   });
@@ -4323,6 +4411,13 @@ function mobAttachPultRoom(strategy) {
 }
 function mobOnPultData(d) {
   if (!d || typeof d !== 'object') return;
+  // ⚡ SUPABASE FIX: пульт сообщает о себе после подключения (Realtime или прямой канал)
+  if (d.t === 'hello') {
+    mobStatusText('Пульт подключён 🟢', true);
+    netLog('📱 Пульт подключён');
+    mobSendState();
+    return;
+  }
   if (d.t === 'roll') {
     if (!busy && gameStarted && !gameOver && players[current] && players[current].skip <= 0) doRoll();
   } else if (d.t === 'ok') {
@@ -4402,7 +4497,9 @@ function mobSendState() {
   };
   mobLastStateSig = (() => { try { return [s.gameStarted, s.gameOver, s.busy, s.paused, s.rolls, s.current, s.log[s.log.length - 1] || ''].join('\u0001'); } catch (e) { return 'e'; } })();
   mobLastStateAt = Date.now();
-  mobSendPult(s);
+  // ⚡ SUPABASE FIX: state уходит по всем активным каналам (пульт сам выберет свой)
+  if (mobConnected) mobSendPult(s);
+  if (mobRealtimeOn) mobRealtimeSend('state', s);
 }
 
 // ---------- Сторона пульта ----------
@@ -4427,8 +4524,13 @@ function mobConnectPult(codeOverride) {
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Введи код из 4 цифр'; return; }
   mobCode = code;
   if (Object.keys(mobRooms).length) mobCloseRooms();
+  // ⚡ SUPABASE FIX: Realtime — основной канал, подписка создается сразу
+  mobRealtimeConnect(code, 'pult');
   const seq = ['nostr', 'mqtt', 'torrent'];
-  err.textContent = 'Подключение… (публичные каналы)';
+  // ⚡ страховка №3: классический REST-путь — ждём offer от стола и подключаемся по нему
+  mobReadSignUrl();
+  mobAttachHttpsPult();
+  err.textContent = 'Подключение… (Realtime + прямые каналы)';
   const connT0 = Date.now();
   if (mobConnProgress) clearInterval(mobConnProgress);
   mobConnProgress = setInterval(() => {
@@ -4658,6 +4760,8 @@ document.getElementById('mobDice').addEventListener('click', () => {
   const s = window.__mobLastState;
   const cur = s && (s.players || [])[s.current];
   if (!s || !s.gameStarted || s.gameOver || s.busy || s.paused || (cur && cur.skip > 0)) return;
+  // ⚡ SUPABASE FIX: оптимистичный UI — кубик крутится сразу, не дожидаясь ответа стола
+  try { mobPultDice(1 + Math.floor(Math.random() * 6)); } catch (e) {}
   mobSendPult({ t: 'roll' });
 });
 document.getElementById('mobOkBtn').addEventListener('click', () => {
@@ -4733,8 +4837,13 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
+// ⚡ SUPABASE FIX: iOS/Android замораживают JS в фоне — при возврате переподписываем Realtime
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !mobCode) return;
+  if (!mobRealtimeOn) { try { mobRealtimeConnect(mobCode, mobRole); } catch (e) {} }
+});
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.25</div>
+<div class="ver-badge">v0.26</div>
 </body>
 </html>
