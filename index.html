@@ -3981,11 +3981,9 @@ function mobConnectHost(code) {
     mobFb = false;
     mobReadSignUrl();
     mobAttachHttpsHost();
-    if (!mobHttpsBase()) {
-      mobAttachHostRoom('nostr', TRYSTERO);
-      mobAttachHostRoom('mqtt', TRYMQ);
-      mobAttachHostRoom('torrent', TRYTOR);
-    }
+    mobAttachHostRoom('nostr', TRYSTERO);
+    mobAttachHostRoom('mqtt', TRYMQ);
+    mobAttachHostRoom('torrent', TRYTOR);
   } catch (e) { mobStatusText('Ошибка сети: не удалось загрузить модуль связи', false); return; }
   mobStatusText('Ожидание пульта…', false);
 }
@@ -4288,9 +4286,18 @@ function mobAttachHostRoom(strategy, T) {
   room.onPeerJoin((pid) => {
     if (mobConnected) return;
     mobPeerPid = pid; mobPeerStrategy = strategy; mobConnected = true;
+    if (mobFb) {
+      mobFb = false;
+      if (mobRooms.https) delete mobRooms.https;
+      if (mobSyncTimer) { clearInterval(mobSyncTimer); mobSyncTimer = null; }
+    }
     mobStatusText('Пульт подключён 🟢', true);
+    netLog('⚡ Пульт подключён (прямой канал ' + strategy + ')');
     mobSendState();
-    if (!mobSyncTimer) mobSyncTimer = setInterval(mobSendState, 1000);
+    if (!mobSyncTimer) mobSyncTimer = setInterval(() => {
+      const s = mobStateSig();
+      if (s !== mobLastStateSig || Date.now() - mobLastStateAt > 10000) mobSendState();
+    }, 700);
   });
   room.onPeerLeave((pid) => {
     if (pid === mobPeerPid) {
@@ -4315,6 +4322,7 @@ function mobAttachPultRoom(strategy) {
   room.onPeerJoin((pid) => {
     if (mobConnected) return;
     mobPeerPid = pid; mobPeerStrategy = strategy; mobConnected = true;
+    if (mobFb) { mobFb = false; if (mobRooms.https) delete mobRooms.https; try { localStorage.removeItem('mobFb'); } catch (e) {} }
     if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
     mobOnPultConnected();
   });
@@ -4447,8 +4455,19 @@ function mobConnectPult(codeOverride) {
     }
     try { mobKvPost('ping', { t: 'reconnect', room: code, ts: Date.now() }); } catch (e) {}
   }
-  const seq = mobHttpsBase() ? ['https'] : ['nostr', 'mqtt', 'torrent'];
-  err.textContent = mobHttpsBase() ? 'Подключение…' : 'Подключение… (без HTTPS-канала, публичные каналы)';
+  const seq = ['nostr', 'mqtt', 'torrent'];
+  if (mobHttpsBase()) {
+    setTimeout(() => {
+      if (mobConnected) return;
+      try { localStorage.setItem('mobFb', '1'); } catch (e) {}
+      mobFb = true; mobConnected = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https';
+      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 4); } catch (e) {} }, recv: null };
+      mobOnPultConnected();
+      mobConnSetProgress(0, '');
+      mobAttachHttpsPult();
+    }, 5500);
+  }
+  err.textContent = mobHttpsBase() ? 'Подключение… (сначала прямой канал)' : 'Подключение… (публичные каналы)';
   const connT0 = Date.now();
   if (mobConnProgress) clearInterval(mobConnProgress);
   mobConnProgress = setInterval(() => {
@@ -4755,6 +4774,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.23</div>
+<div class="ver-badge">v0.24</div>
 </body>
 </html>
