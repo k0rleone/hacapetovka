@@ -2711,6 +2711,15 @@ function showActionModal(text, cls = 'info', icon = '', html = false, opts = {})
 let actionUnlock = null;
 let actionModalOpen = false;
 let actionReveal = null;
+let mobLastStateSig = '';
+let mobLastStateAt = 0;
+function mobStateSig() {
+  try {
+    const l = document.getElementById('log');
+    const last = l && l.children.length ? l.children[l.children.length - 1].textContent : '';
+    return [gameStarted, gameOver, busy, paused, rollCount, current, last].join('\u0001');
+  } catch (e) { return 'e'; }
+}
 
 async function jumpTo(plIndex, target) {
   const pl = players[plIndex];
@@ -4024,7 +4033,7 @@ function mobConnectHost(code) {
       const left = tries || 1;
       return p.catch((e) => {
         if (left > 1 && ch === 'cmd') {
-          return new Promise((res) => setTimeout(() => res(mobKvPost(ch, obj, left - 1)), 1500));
+          return new Promise((res) => setTimeout(() => res(mobKvPost(ch, obj, left - 1)), 700));
         }
         throw e;
       });
@@ -4097,7 +4106,12 @@ function mobConnectHost(code) {
       netLog('📡 Резервный канал активен — ждём пульт');
       mobSendState();
       clearInterval(mobSyncTimer);
-      mobSyncTimer = setInterval(() => { if (mobConnected) mobSendState(); }, 2000);
+      mobSyncTimer = setInterval(() => {
+        if (mobConnected) {
+          const sig = mobStateSig();
+          if (sig !== mobLastStateSig || Date.now() - mobLastStateAt > 10000) mobSendState();
+        }
+      }, 700);
     };
     const closePeer = () => {
       if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
@@ -4169,7 +4183,7 @@ function mobConnectHost(code) {
       } catch (e) {}
       if (mobConnected && dc && dc.readyState !== 'open') drop();
       if (!mobConnected && !pc && !mobFb) buildPeer();
-      setTimeout(poll, mobFb ? 1000 : 500);
+      setTimeout(poll, mobFb ? 600 : 500);
     };
     poll();
   }
@@ -4186,7 +4200,7 @@ function mobConnectHost(code) {
       if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
       if (!mobRooms.https) mobRooms.https = { room: null, send: (d) => {
         if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
-        else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (x) {} }
+        else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 4); } catch (x) {} }
       }, recv: null };
       mobOnPultConnected();
     };
@@ -4206,7 +4220,7 @@ function mobConnectHost(code) {
                   dc = e.channel;
                   mobRooms.https = { room: pc, send: (d) => {
                     if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
-                    else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (x) {} }
+                    else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 4); } catch (x) {} }
                   }, recv: null };
                   dc.onopen = () => {
                     if (mobConnected) return;
@@ -4246,7 +4260,7 @@ function mobConnectHost(code) {
           }
         }
       } catch (e) {}
-      setTimeout(poll, mobFb ? 1000 : 500);
+      setTimeout(poll, mobFb ? 600 : 500);
     };
     poll();
   }
@@ -4392,6 +4406,8 @@ function mobSendState() {
       okEnabled: getComputedStyle(okBtn).display !== 'none'
     } : null
   };
+  mobLastStateSig = (() => { try { return [s.gameStarted, s.gameOver, s.busy, s.paused, s.rolls, s.current, s.log[s.log.length - 1] || ''].join('\u0001'); } catch (e) { return 'e'; } })();
+  mobLastStateAt = Date.now();
   mobSendPult(s);
 }
 
@@ -4423,7 +4439,7 @@ function mobConnectPult(codeOverride) {
     if (mobFb || (localStorage.getItem('mobFb') === '1')) {
       mobFb = true;
       mobConnected = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https';
-      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (e) {} }, recv: null };
+      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 4); } catch (e) {} }, recv: null };
       mobOnPultConnected();
       mobConnSetProgress(0, '');
       mobAttachHttpsPult();
@@ -4739,6 +4755,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.22</div>
+<div class="ver-badge">v0.23</div>
 </body>
 </html>
