@@ -4012,12 +4012,24 @@ function mobConnectHost(code) {
     const t = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms || 6000);
     return fetch(u, Object.assign({}, opts, { signal: ac.signal })).finally(() => clearTimeout(t));
   }
-  function mobKvPost(ch, obj) {
+  function mobKvPost(ch, obj, tries) {
     const body = JSON.stringify(obj);
-    if (mobSignKey) {
-      return mobFetchT(mobHttpsBase() + '/signaling', { method: 'POST', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ room: String(mobCode), ch: ch, body: body }) }, 6000);
-    }
-    return mobFetchT(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: body }, 6000);
+    const attempt = () => {
+      let p;
+      if (mobSignKey) {
+        p = mobFetchT(mobHttpsBase() + '/signaling', { method: 'POST', headers: { 'apikey': mobSignKey, 'Authorization': 'Bearer ' + mobSignKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ room: String(mobCode), ch: ch, body: body }) }, 15000);
+      } else {
+        p = mobFetchT(mobHttpsBase() + '/post?room=' + encodeURIComponent(mobCode) + '&ch=' + ch, { method: 'POST', body: body }, 15000);
+      }
+      const left = tries || 1;
+      return p.catch((e) => {
+        if (left > 1 && ch === 'cmd') {
+          return new Promise((res) => setTimeout(() => res(mobKvPost(ch, obj, left - 1)), 1500));
+        }
+        throw e;
+      });
+    };
+    return attempt();
   }
   async function mobKvPoll(ch, since) {
     let r;
@@ -4174,7 +4186,7 @@ function mobConnectHost(code) {
       if (mobPultTimer) { clearTimeout(mobPultTimer); mobPultTimer = null; }
       if (!mobRooms.https) mobRooms.https = { room: null, send: (d) => {
         if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
-        else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (x) {} }
+        else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (x) {} }
       }, recv: null };
       mobOnPultConnected();
     };
@@ -4194,7 +4206,7 @@ function mobConnectHost(code) {
                   dc = e.channel;
                   mobRooms.https = { room: pc, send: (d) => {
                     if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); } catch (x) {} }
-                    else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (x) {} }
+                    else if (mobFb) { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (x) {} }
                   }, recv: null };
                   dc.onopen = () => {
                     if (mobConnected) return;
@@ -4411,7 +4423,7 @@ function mobConnectPult(codeOverride) {
     if (mobFb || (localStorage.getItem('mobFb') === '1')) {
       mobFb = true;
       mobConnected = true; mobPeerPid = 'https-fb'; mobPeerStrategy = 'https';
-      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() })); } catch (e) {} }, recv: null };
+      mobRooms.https = { room: null, send: (d) => { try { mobKvPost('cmd', Object.assign({}, d, { ts: Date.now() }), 3); } catch (e) {} }, recv: null };
       mobOnPultConnected();
       mobConnSetProgress(0, '');
       mobAttachHttpsPult();
@@ -4727,6 +4739,6 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('pagehide', () => { if (mobRole === 'pult') mobPultLost(); });
 </script>
 <div id="pauseBanner">⏸ ПАУЗА</div>
-<div class="ver-badge">v0.21</div>
+<div class="ver-badge">v0.22</div>
 </body>
 </html>
